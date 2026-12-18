@@ -1,0 +1,40 @@
+﻿# Laravel
+backend/.env
+backend/.env.*
+!backend/.env.example
+backend/vendor/
+backend/node_modules/
+backend/storage/*.key
+backend/storage/logs/*
+backend/bootstrap/cache/*.php
+
+# Flutter
+mobile/.dart_tool/
+mobile/.flutter-plugins
+mobile/.flutter-plugins-dependencies
+mobile/.packages
+mobile/build/
+mobile/.idea/
+mobile/android/local.properties
+
+# Sensitive files
+*.jks
+*.keystore
+key.properties
+*.pem
+*.p12
+*.pfx
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Local databases
+backend/database/*.sqlite
+backend/database/*.db
+*.sqlite-journal
