@@ -6,6 +6,12 @@ import '../../theme/app_colors.dart';
 import '../welcome_screen.dart';
 import 'volunteer_skills_screen.dart';
 
+const Color _profileGreen = Color(0xFF237A57);
+const Color _darkGreen = Color(0xFF18563D);
+const Color _lightGreen = Color(0xFFE8F4EC);
+const Color _pageBackground = Color(0xFFF7F8F4);
+const Color _greyText = Color(0xFF6B7280);
+
 class VolunteerProfileScreen extends StatefulWidget {
   final String selectedLanguage;
 
@@ -20,25 +26,12 @@ class VolunteerProfileScreen extends StatefulWidget {
 }
 
 class _VolunteerProfileScreenState extends State<VolunteerProfileScreen> {
-  final _formKey = GlobalKey<FormState>();
-
-  final TextEditingController bioController = TextEditingController();
-  final TextEditingController availabilityController =
-  TextEditingController();
-
   bool isLoading = true;
-  bool isSaving = false;
   bool isLoggingOut = false;
-
   String? errorMessage;
 
   Map<String, dynamic> user = {};
   Map<String, dynamic> profile = {};
-
-  List<dynamic> cities = [];
-
-  int? selectedCityId;
-  DateTime? selectedBirthDate;
 
   bool get isArabic => widget.selectedLanguage == 'العربية';
   bool get isEnglish => widget.selectedLanguage == 'English';
@@ -55,32 +48,21 @@ class _VolunteerProfileScreenState extends State<VolunteerProfileScreen> {
     loadProfile();
   }
 
-  @override
-  void dispose() {
-    bioController.dispose();
-    availabilityController.dispose();
-    super.dispose();
-  }
-
   Future<void> loadProfile() async {
-    setState(() {
-      isLoading = true;
-      errorMessage = null;
-    });
+    if (mounted) {
+      setState(() {
+        isLoading = true;
+        errorMessage = null;
+      });
+    }
 
-    final responses = await Future.wait([
-      ApiService.get('volunteer/profile'),
-      ApiService.get('cities'),
-    ]);
+    final response = await ApiService.get('volunteer/profile');
 
     if (!mounted) return;
 
-    final profileResponse = responses[0];
-    final citiesResponse = responses[1];
-
-    if (profileResponse['success'] != true) {
+    if (response['success'] != true) {
       setState(() {
-        errorMessage = profileResponse['message'] ??
+        errorMessage = response['message']?.toString() ??
             tr(
               'Impossible de charger votre profil.',
               'Unable to load your profile.',
@@ -91,7 +73,7 @@ class _VolunteerProfileScreenState extends State<VolunteerProfileScreen> {
       return;
     }
 
-    final data = profileResponse['data'];
+    final data = response['data'];
 
     if (data is! Map) {
       setState(() {
@@ -105,86 +87,26 @@ class _VolunteerProfileScreenState extends State<VolunteerProfileScreen> {
       return;
     }
 
-    final receivedUser = data['user'];
-    final receivedProfile = data['profile'];
-
-    final newUser = receivedUser is Map
-        ? Map<String, dynamic>.from(receivedUser)
-        : <String, dynamic>{};
-
-    final newProfile = receivedProfile is Map
-        ? Map<String, dynamic>.from(receivedProfile)
-        : <String, dynamic>{};
-
-    List<dynamic> newCities = [];
-
-    if (citiesResponse['success'] == true) {
-      final cityData = citiesResponse['data'];
-
-      if (cityData is List) {
-        newCities = cityData;
-      } else if (cityData is Map) {
-        if (cityData['cities'] is List) {
-          newCities = cityData['cities'];
-        } else if (cityData['cities'] is Map) {
-          final paginator = cityData['cities'];
-          if (paginator['data'] is List) {
-            newCities = paginator['data'];
-          }
-        } else if (cityData['data'] is List) {
-          newCities = cityData['data'];
-        }
-      }
-    }
-
-    final cityId = int.tryParse(
-      newProfile['city_id']?.toString() ?? '',
-    );
-
-    final availableCityIds = newCities
-        .whereType<Map>()
-        .map((city) => int.tryParse(city['id'].toString()))
-        .whereType<int>()
-        .toSet();
-
     setState(() {
-      user = newUser;
-      profile = newProfile;
-      cities = newCities;
+      user = data['user'] is Map
+          ? Map<String, dynamic>.from(data['user'])
+          : <String, dynamic>{};
 
-      selectedCityId =
-      cityId != null && availableCityIds.contains(cityId)
-          ? cityId
-          : null;
-
-      bioController.text = newProfile['bio']?.toString() ?? '';
-
-      availabilityController.text =
-          newProfile['disponibilite']?.toString() ?? '';
-
-      selectedBirthDate = _parseDate(
-        newProfile['date_naissance'],
-      );
+      profile = data['profile'] is Map
+          ? Map<String, dynamic>.from(data['profile'])
+          : <String, dynamic>{};
 
       isLoading = false;
     });
   }
 
-  DateTime? _parseDate(dynamic value) {
-    if (value == null || value.toString().isEmpty) return null;
-
-    try {
-      return DateTime.parse(value.toString());
-    } catch (_) {
-      return null;
-    }
-  }
+  // USER INFORMATION
 
   String get fullName {
-    final prenom = user['prenom']?.toString() ?? '';
-    final nom = user['nom']?.toString() ?? '';
+    final firstName = user['prenom']?.toString() ?? '';
+    final lastName = user['nom']?.toString() ?? '';
 
-    final name = '$prenom $nom'.trim();
+    final name = '$firstName $lastName'.trim();
 
     return name.isEmpty
         ? tr('Bénévole', 'Volunteer', 'متطوع')
@@ -193,125 +115,55 @@ class _VolunteerProfileScreenState extends State<VolunteerProfileScreen> {
 
   String get email {
     return user['email']?.toString() ??
-        tr('Non renseigné', 'Not provided', 'غير محدد');
+        tr('Non renseigné', 'Not provided', 'غير متوفر');
   }
 
   String get phone {
     return user['telephone']?.toString() ??
-        user['phone']?.toString() ??
-        tr('Non renseigné', 'Not provided', 'غير محدد');
+        tr('Non renseigné', 'Not provided', 'غير متوفر');
   }
 
-  String getCityName(dynamic city) {
-    if (city is! Map) return '';
+  String get initials {
+    final firstName = user['prenom']?.toString() ?? '';
+    final lastName = user['nom']?.toString() ?? '';
 
-    if (isArabic) {
-      return city['nom_ar']?.toString() ??
-          city['nom_fr']?.toString() ??
-          '';
-    }
+    final first = firstName.isNotEmpty ? firstName[0] : '';
+    final last = lastName.isNotEmpty ? lastName[0] : '';
 
-    if (isEnglish) {
-      return city['nom_en']?.toString() ??
-          city['nom_fr']?.toString() ??
-          '';
-    }
+    final result = '$first$last'.trim();
 
-    return city['nom_fr']?.toString() ??
-        city['nom']?.toString() ??
-        '';
+    return result.isEmpty ? 'M' : result.toUpperCase();
   }
 
-  String formatDate(DateTime? date) {
-    if (date == null) {
-      return tr(
-        'Non renseignée',
-        'Not provided',
-        'غير محدد',
-      );
+  String? get photoUrl {
+    dynamic value = user['photo'];
+
+    if (value is Map) {
+      value = value['url'] ?? value['path'];
     }
 
-    final day = date.day.toString().padLeft(2, '0');
-    final month = date.month.toString().padLeft(2, '0');
+    if (value == null) return null;
 
-    return '$day/$month/${date.year}';
-  }
+    final url = value.toString().trim();
+    final uri = Uri.tryParse(url);
 
-  Future<void> selectBirthDate() async {
-    final now = DateTime.now();
-
-    final pickedDate = await showDatePicker(
-      context: context,
-      initialDate: selectedBirthDate ??
-          DateTime(now.year - 18, now.month, now.day),
-      firstDate: DateTime(1920),
-      lastDate: DateTime(now.year, now.month, now.day),
-      helpText: tr(
-        'Sélectionner votre date de naissance',
-        'Select your date of birth',
-        'اختر تاريخ ميلادك',
-      ),
-      cancelText: tr('Annuler', 'Cancel', 'إلغاء'),
-      confirmText: tr('Confirmer', 'Confirm', 'تأكيد'),
-    );
-
-    if (pickedDate != null && mounted) {
-      setState(() {
-        selectedBirthDate = pickedDate;
-      });
+    if (uri == null ||
+        (uri.scheme != 'http' && uri.scheme != 'https')) {
+      return null;
     }
+
+    return url;
   }
 
-  Future<void> saveProfile() async {
-    if (!_formKey.currentState!.validate()) return;
+  int? getCount(String key) {
+    final value = profile[key] ?? user[key];
 
-    setState(() {
-      isSaving = true;
-    });
+    if (value == null) return null;
 
-    final response = await ApiService.put(
-      'volunteer/profile',
-      {
-        'city_id': selectedCityId,
-        'date_naissance': selectedBirthDate == null
-            ? null
-            : '${selectedBirthDate!.year}-'
-            '${selectedBirthDate!.month.toString().padLeft(2, '0')}-'
-            '${selectedBirthDate!.day.toString().padLeft(2, '0')}',
-        'bio': bioController.text.trim(),
-        'disponibilite': availabilityController.text.trim(),
-      },
-    );
-
-    if (!mounted) return;
-
-    setState(() {
-      isSaving = false;
-    });
-
-    if (response['success'] == true) {
-      showMessage(
-        response['data']?['message'] ??
-            tr(
-              'Profil mis à jour avec succès.',
-              'Profile updated successfully.',
-              'تم تحديث الملف الشخصي بنجاح.',
-            ),
-        success: true,
-      );
-
-      await loadProfile();
-    } else {
-      showMessage(
-        response['message'] ??
-            tr(
-              'Impossible de modifier le profil.',
-              'Unable to update profile.',
-              'تعذر تحديث الملف الشخصي.',
-            ),
-      );
-    }
+    return int.tryParse(value.toString());
   }
+
+  // NAVIGATION
 
   void openSkillsScreen() {
     Navigator.push(
@@ -324,74 +176,57 @@ class _VolunteerProfileScreenState extends State<VolunteerProfileScreen> {
     );
   }
 
-  Widget buildSkillsButton() {
-    return SizedBox(
-      width: double.infinity,
-      height: 52,
-      child: OutlinedButton.icon(
-        onPressed: openSkillsScreen,
-        icon: const Icon(Icons.workspace_premium_outlined),
-        label: Text(
-          tr(
-            'Gérer mes compétences',
-            'Manage my skills',
-            'إدارة مهاراتي',
-          ),
-          style: const TextStyle(
-            fontWeight: FontWeight.bold,
-            fontSize: 15,
-          ),
-        ),
-        style: OutlinedButton.styleFrom(
-          foregroundColor: AppColors.primary,
-          side: const BorderSide(
-            color: AppColors.primary,
-            width: 1.3,
-          ),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-        ),
-      ),
-    );
-  }
+  // LOGOUT
 
   Future<void> logout() async {
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(
-          tr('Déconnexion', 'Logout', 'تسجيل الخروج'),
-        ),
-        content: Text(
-          tr(
-            'Voulez-vous vraiment vous déconnecter ?',
-            'Are you sure you want to log out?',
-            'هل تريد حقاً تسجيل الخروج؟',
+      builder: (dialogContext) {
+        return AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
           ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: Text(
-              tr('Annuler', 'Cancel', 'إلغاء'),
+          title: Text(
+            tr('Déconnexion', 'Logout', 'تسجيل الخروج'),
+            style: const TextStyle(
+              color: _darkGreen,
+              fontWeight: FontWeight.bold,
             ),
           ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: Text(
-              tr('Déconnexion', 'Logout', 'تسجيل الخروج'),
+          content: Text(
+            tr(
+              'Voulez-vous vraiment vous déconnecter ?',
+              'Are you sure you want to log out?',
+              'هل تريد حقاً تسجيل الخروج؟',
             ),
           ),
-        ],
-      ),
+          actions: [
+            TextButton(
+              onPressed: () =>
+                  Navigator.pop(dialogContext, false),
+              child: Text(
+                tr('Annuler', 'Cancel', 'إلغاء'),
+              ),
+            ),
+            ElevatedButton(
+              onPressed: () =>
+                  Navigator.pop(dialogContext, true),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.error,
+                foregroundColor: Colors.white,
+              ),
+              child: Text(
+                tr('Déconnexion', 'Logout', 'تسجيل الخروج'),
+              ),
+            ),
+          ],
+        );
+      },
     );
 
     if (confirmed != true || !mounted) return;
 
-    setState(() {
-      isLoggingOut = true;
-    });
+    setState(() => isLoggingOut = true);
 
     final response = await ApiService.post('logout', {});
 
@@ -405,49 +240,487 @@ class _VolunteerProfileScreenState extends State<VolunteerProfileScreen> {
         MaterialPageRoute(
           builder: (_) => const WelcomeScreen(),
         ),
-            (route) => false,
+        (route) => false,
       );
     } else {
-      setState(() {
-        isLoggingOut = false;
-      });
+      setState(() => isLoggingOut = false);
 
-      showMessage(
-        response['message'] ??
-            tr(
-              'Impossible de se déconnecter.',
-              'Unable to log out.',
-              'تعذر تسجيل الخروج.',
-            ),
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            response['message']?.toString() ??
+                tr(
+                  'Impossible de se déconnecter.',
+                  'Unable to log out.',
+                  'تعذر تسجيل الخروج.',
+                ),
+          ),
+          backgroundColor: AppColors.error,
+          behavior: SnackBarBehavior.floating,
+        ),
       );
     }
   }
 
-  void showMessage(String message, {bool success = false}) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor:
-        success ? AppColors.primary : AppColors.error,
-        behavior: SnackBarBehavior.floating,
+  // PROFILE AVATAR
+
+  Widget buildAvatar() {
+    final url = photoUrl;
+
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(
+          color: const Color(0xFF55D58A),
+          width: 3,
+        ),
+      ),
+      child: CircleAvatar(
+        radius: 48,
+        backgroundColor: _lightGreen,
+        backgroundImage: url != null ? NetworkImage(url) : null,
+        onBackgroundImageError: url != null ? (_, __) {} : null,
+        child: url == null
+            ? Text(
+                initials,
+                style: const TextStyle(
+                  color: _darkGreen,
+                  fontSize: 30,
+                  fontWeight: FontWeight.bold,
+                ),
+              )
+            : null,
       ),
     );
   }
 
-  Widget sectionTitle(String title, IconData icon) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 14, top: 22),
+  // STATISTICS
+
+  Widget buildStatistics() {
+    final statistics = <Widget>[];
+
+    final activitiesCount = getCount('activities_count');
+    final applicationsCount = getCount('applications_count');
+    final favoritesCount = getCount('favorites_count');
+
+    if (activitiesCount != null) {
+      statistics.add(
+        _buildStatCard(
+          count: activitiesCount,
+          label: tr('Activités', 'Activities', 'الأنشطة'),
+          icon: Icons.volunteer_activism_outlined,
+        ),
+      );
+    }
+
+    if (applicationsCount != null) {
+      statistics.add(
+        _buildStatCard(
+          count: applicationsCount,
+          label: tr('Candidatures', 'Applications', 'الطلبات'),
+          icon: Icons.assignment_outlined,
+        ),
+      );
+    }
+
+    if (favoritesCount != null) {
+      statistics.add(
+        _buildStatCard(
+          count: favoritesCount,
+          label: tr('Favoris', 'Favorites', 'المفضلة'),
+          icon: Icons.favorite_border,
+        ),
+      );
+    }
+
+    if (statistics.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    return Row(
+      children: [
+        for (int i = 0; i < statistics.length; i++) ...[
+          if (i > 0) const SizedBox(width: 10),
+          Expanded(child: statistics[i]),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildStatCard({
+    required int count,
+    required String label,
+    required IconData icon,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        vertical: 14,
+        horizontal: 5,
+      ),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: const Color(0xFFEFF2EF),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withAlpha(10),
+            blurRadius: 9,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Column(
+        children: [
+          Icon(icon, color: _profileGreen, size: 21),
+          const SizedBox(height: 7),
+          Text(
+            count.toString(),
+            style: const TextStyle(
+              color: _darkGreen,
+              fontSize: 21,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            label,
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            style: const TextStyle(
+              color: _greyText,
+              fontSize: 11,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // INFORMATION CARD
+
+  Widget buildInformationCard() {
+    return Container(
+      padding: const EdgeInsets.all(17),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withAlpha(10),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            tr('Mes informations', 'My information', 'معلوماتي'),
+            style: const TextStyle(
+              color: _darkGreen,
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 17),
+          _informationRow(
+            Icons.person_outline,
+            tr('Nom complet', 'Full name', 'الاسم الكامل'),
+            fullName,
+          ),
+          const Divider(height: 23, color: Color(0xFFEEF1EE)),
+          _informationRow(
+            Icons.email_outlined,
+            tr('Adresse e-mail', 'Email address', 'البريد الإلكتروني'),
+            email,
+          ),
+          const Divider(height: 23, color: Color(0xFFEEF1EE)),
+          _informationRow(
+            Icons.phone_outlined,
+            tr('Téléphone', 'Phone', 'الهاتف'),
+            phone,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _informationRow(
+    IconData icon,
+    String label,
+    String value,
+  ) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 38,
+          height: 38,
+          decoration: const BoxDecoration(
+            color: _lightGreen,
+            shape: BoxShape.circle,
+          ),
+          child: Icon(
+            icon,
+            color: _profileGreen,
+            size: 19,
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: const TextStyle(
+                  color: _greyText,
+                  fontSize: 12,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                value,
+                style: const TextStyle(
+                  color: _darkGreen,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  // MENU
+
+  Widget buildMenu() {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withAlpha(10),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        children: [
+          _buildMenuItem(
+            icon: Icons.workspace_premium_outlined,
+            title: tr('Mes compétences', 'My skills', 'مهاراتي'),
+            subtitle: tr(
+              'Gérer mes compétences',
+              'Manage my skills',
+              'إدارة مهاراتي',
+            ),
+            onTap: openSkillsScreen,
+          ),
+          const Divider(
+            height: 1,
+            indent: 65,
+            endIndent: 15,
+            color: Color(0xFFEEF1EE),
+          ),
+          _buildMenuItem(
+            icon: Icons.logout_rounded,
+            title: tr('Déconnexion', 'Log out', 'تسجيل الخروج'),
+            subtitle: tr(
+              'Quitter votre compte',
+              'Sign out of your account',
+              'الخروج من حسابك',
+            ),
+            isLogout: true,
+            onTap: isLoggingOut ? () {} : logout,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMenuItem({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required VoidCallback onTap,
+    bool isLogout = false,
+  }) {
+    final color = isLogout ? AppColors.error : _profileGreen;
+
+    return ListTile(
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: 16,
+        vertical: 7,
+      ),
+      leading: Container(
+        width: 42,
+        height: 42,
+        decoration: BoxDecoration(
+          color: color.withAlpha(18),
+          shape: BoxShape.circle,
+        ),
+        child: Icon(icon, color: color, size: 21),
+      ),
+      title: Text(
+        title,
+        style: const TextStyle(
+          color: _darkGreen,
+          fontWeight: FontWeight.w600,
+          fontSize: 14,
+        ),
+      ),
+      subtitle: Text(
+        subtitle,
+        style: const TextStyle(
+          color: _greyText,
+          fontSize: 11,
+        ),
+      ),
+      trailing: isLogout && isLoggingOut
+          ? const SizedBox(
+              width: 20,
+              height: 20,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: AppColors.error,
+              ),
+            )
+          : Icon(
+              isArabic ? Icons.chevron_left : Icons.chevron_right,
+              color: const Color(0xFF9CA3AF),
+            ),
+      onTap: onTap,
+    );
+  }
+
+  // ERROR STATE
+
+  Widget buildErrorState() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(25),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.cloud_off_outlined,
+              size: 55,
+              color: _greyText,
+            ),
+            const SizedBox(height: 15),
+            Text(
+              errorMessage ??
+                  tr(
+                    'Impossible de charger votre profil.',
+                    'Unable to load your profile.',
+                    'تعذر تحميل ملفك الشخصي.',
+                  ),
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: _greyText),
+            ),
+            const SizedBox(height: 18),
+            ElevatedButton.icon(
+              onPressed: loadProfile,
+              icon: const Icon(Icons.refresh),
+              label: Text(
+                tr('Réessayer', 'Retry', 'إعادة المحاولة'),
+              ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: _profileGreen,
+                foregroundColor: Colors.white,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // HEADER
+
+  Widget _buildHeader() {
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.fromLTRB(
+        22,
+        MediaQuery.of(context).padding.top + 16,
+        22,
+        27,
+      ),
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          colors: [
+            Color(0xFF237A57),
+            Color(0xFF18563D),
+          ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.only(
+          bottomLeft: Radius.circular(24),
+          bottomRight: Radius.circular(24),
+        ),
+      ),
       child: Row(
         children: [
-          Icon(icon, color: AppColors.primary),
-          const SizedBox(width: 9),
           Expanded(
-            child: Text(
-              title,
-              style: const TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.bold,
-                color: AppColors.darkGreen,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  tr('MON ESPACE', 'MY SPACE', 'مساحتي'),
+                  style: const TextStyle(
+                    color: Color(0xFFC9E8D6),
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 1.5,
+                  ),
+                ),
+                const SizedBox(height: 7),
+                Text(
+                  tr('Mon Profil', 'My Profile', 'ملفي الشخصي'),
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 22,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  tr(
+                    'Gérez vos informations personnelles.',
+                    'Manage your personal information.',
+                    'قم بإدارة معلوماتك الشخصية.',
+                  ),
+                  style: const TextStyle(
+                    color: Color(0xFFE0F0E6),
+                    fontSize: 12,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          Material(
+            color: Colors.white.withAlpha(25),
+            borderRadius: BorderRadius.circular(14),
+            child: IconButton(
+              onPressed: isLoading ? null : loadProfile,
+              tooltip: tr('Actualiser', 'Refresh', 'تحديث'),
+              icon: const Icon(
+                Icons.refresh_rounded,
+                color: Colors.white,
+                size: 23,
               ),
             ),
           ),
@@ -456,50 +729,112 @@ class _VolunteerProfileScreenState extends State<VolunteerProfileScreen> {
     );
   }
 
-  Widget infoCard({
-    required IconData icon,
-    required String title,
-    required String value,
-  }) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(13),
-      ),
-      child: Row(
+  // MAIN CONTENT
+
+  Widget buildProfileContent() {
+    return RefreshIndicator(
+      onRefresh: loadProfile,
+      color: _profileGreen,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: EdgeInsets.zero,
         children: [
-          CircleAvatar(
-            backgroundColor:
-            AppColors.primary.withValues(alpha: 0.10),
-            child: Icon(
-              icon,
-              color: AppColors.primary,
-              size: 20,
+          _buildHeader(),
+
+          const SizedBox(height: 24),
+
+          Center(child: buildAvatar()),
+
+          const SizedBox(height: 12),
+
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Column(
+              children: [
+                Text(
+                  fullName,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: Color(0xFF1B2A3A),
+                    fontSize: 21,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 5),
+                Text(
+                  email,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: _greyText,
+                    fontSize: 13,
+                  ),
+                ),
+                const SizedBox(height: 11),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 7,
+                  ),
+                  decoration: BoxDecoration(
+                    color: _lightGreen,
+                    borderRadius: BorderRadius.circular(25),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.verified_rounded,
+                        color: _profileGreen,
+                        size: 16,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        tr('Volontaire', 'Volunteer', 'متطوع'),
+                        style: const TextStyle(
+                          color: _darkGreen,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
-          const SizedBox(width: 13),
-          Expanded(
+
+          const SizedBox(height: 23),
+
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 18),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                buildStatistics(),
+
+                if (getCount('activities_count') != null ||
+                    getCount('applications_count') != null ||
+                    getCount('favorites_count') != null)
+                  const SizedBox(height: 23),
+
+                buildInformationCard(),
+
+                const SizedBox(height: 20),
+
                 Text(
-                  title,
+                  tr('Mon compte', 'My account', 'حسابي'),
                   style: const TextStyle(
-                    color: AppColors.secondaryText,
-                    fontSize: 12,
+                    color: _darkGreen,
+                    fontSize: 17,
+                    fontWeight: FontWeight.bold,
                   ),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  value,
-                  style: const TextStyle(
-                    color: AppColors.darkGreen,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 14,
-                  ),
-                ),
+
+                const SizedBox(height: 12),
+
+                buildMenu(),
+
+                const SizedBox(height: 30),
               ],
             ),
           ),
@@ -508,424 +843,35 @@ class _VolunteerProfileScreenState extends State<VolunteerProfileScreen> {
     );
   }
 
-  Widget buildProfileHeader() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(
-        vertical: 25,
-        horizontal: 18,
-      ),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: Column(
-        children: [
-          CircleAvatar(
-            radius: 43,
-            backgroundColor:
-            AppColors.primary.withValues(alpha: 0.12),
-            child: Text(
-              fullName.isNotEmpty
-                  ? fullName[0].toUpperCase()
-                  : 'B',
-              style: const TextStyle(
-                color: AppColors.primary,
-                fontSize: 30,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ),
-          const SizedBox(height: 13),
-          Text(
-            fullName,
-            style: const TextStyle(
-              color: AppColors.darkGreen,
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          const SizedBox(height: 5),
-          Text(
-            email,
-            style: const TextStyle(
-              color: AppColors.secondaryText,
-              fontSize: 13,
-            ),
-          ),
-          const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 13,
-              vertical: 6,
-            ),
-            decoration: BoxDecoration(
-              color: AppColors.primary.withValues(alpha: 0.10),
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Text(
-              tr('Bénévole', 'Volunteer', 'متطوع'),
-              style: const TextStyle(
-                color: AppColors.primary,
-                fontWeight: FontWeight.bold,
-                fontSize: 12,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget buildPersonalInformation() {
-    return Column(
-      children: [
-        infoCard(
-          icon: Icons.person_outline,
-          title: tr('Nom complet', 'Full name', 'الاسم الكامل'),
-          value: fullName,
-        ),
-        infoCard(
-          icon: Icons.email_outlined,
-          title: tr('Adresse e-mail', 'Email address', 'البريد الإلكتروني'),
-          value: email,
-        ),
-        infoCard(
-          icon: Icons.phone_outlined,
-          title: tr('Téléphone', 'Phone', 'الهاتف'),
-          value: phone,
-        ),
-      ],
-    );
-  }
-
-  Widget buildEditForm() {
-    return Form(
-      key: _formKey,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          DropdownButtonFormField<int>(
-            value: selectedCityId,
-            isExpanded: true,
-            decoration: InputDecoration(
-              labelText: tr('Ville', 'City', 'المدينة'),
-              prefixIcon: const Icon(Icons.location_city),
-              filled: true,
-              fillColor: Colors.white,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide.none,
-              ),
-            ),
-            hint: Text(
-              tr(
-                'Sélectionner votre ville',
-                'Select your city',
-                'اختر مدينتك',
-              ),
-            ),
-            items: cities.whereType<Map>().map((city) {
-              final id = int.tryParse(city['id'].toString());
-              final name = getCityName(city);
-
-              if (id == null) return null;
-
-              return DropdownMenuItem<int>(
-                value: id,
-                child: Text(
-                  name.isEmpty ? 'Ville $id' : name,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              );
-            }).whereType<DropdownMenuItem<int>>().toList(),
-            onChanged: (value) {
-              setState(() {
-                selectedCityId = value;
-              });
-            },
-          ),
-
-          const SizedBox(height: 16),
-
-          InkWell(
-            onTap: selectBirthDate,
-            borderRadius: BorderRadius.circular(12),
-            child: InputDecorator(
-              decoration: InputDecoration(
-                labelText: tr(
-                  'Date de naissance',
-                  'Date of birth',
-                  'تاريخ الميلاد',
-                ),
-                prefixIcon: const Icon(Icons.calendar_month),
-                filled: true,
-                fillColor: Colors.white,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide.none,
-                ),
-              ),
-              child: Text(
-                formatDate(selectedBirthDate),
-                style: TextStyle(
-                  color: selectedBirthDate == null
-                      ? AppColors.secondaryText
-                      : AppColors.darkGreen,
-                ),
-              ),
-            ),
-          ),
-
-          const SizedBox(height: 16),
-
-          TextFormField(
-            controller: availabilityController,
-            maxLength: 255,
-            decoration: InputDecoration(
-              labelText: tr(
-                'Disponibilité',
-                'Availability',
-                'التوفر',
-              ),
-              hintText: tr(
-                'Ex: Week-ends, après-midi...',
-                'Ex: Weekends, afternoons...',
-                'مثال: عطلة نهاية الأسبوع، بعد الظهر...',
-              ),
-              prefixIcon: const Icon(Icons.access_time),
-              filled: true,
-              fillColor: Colors.white,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide.none,
-              ),
-            ),
-          ),
-
-          const SizedBox(height: 12),
-
-          TextFormField(
-            controller: bioController,
-            maxLength: 1000,
-            minLines: 4,
-            maxLines: 6,
-            decoration: InputDecoration(
-              labelText: tr(
-                'À propos de moi',
-                'About me',
-                'نبذة عني',
-              ),
-              hintText: tr(
-                'Présentez-vous en quelques mots...',
-                'Introduce yourself in a few words...',
-                'قدم نفسك في بضع كلمات...',
-              ),
-              alignLabelWithHint: true,
-              prefixIcon: const Padding(
-                padding: EdgeInsets.only(bottom: 65),
-                child: Icon(Icons.edit_note),
-              ),
-              filled: true,
-              fillColor: Colors.white,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide.none,
-              ),
-            ),
-          ),
-
-          const SizedBox(height: 12),
-
-          SizedBox(
-            width: double.infinity,
-            height: 50,
-            child: ElevatedButton.icon(
-              onPressed: isSaving ? null : saveProfile,
-              icon: isSaving
-                  ? const SizedBox(
-                width: 18,
-                height: 18,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: Colors.white,
-                ),
-              )
-                  : const Icon(Icons.save_outlined),
-              label: Text(
-                isSaving
-                    ? tr(
-                  'Enregistrement...',
-                  'Saving...',
-                  'جارٍ الحفظ...',
-                )
-                    : tr(
-                  'Enregistrer les modifications',
-                  'Save changes',
-                  'حفظ التغييرات',
-                ),
-              ),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget buildLogoutButton() {
-    return SizedBox(
-      width: double.infinity,
-      height: 50,
-      child: OutlinedButton.icon(
-        onPressed: isLoggingOut ? null : logout,
-        icon: isLoggingOut
-            ? const SizedBox(
-          width: 18,
-          height: 18,
-          child: CircularProgressIndicator(strokeWidth: 2),
-        )
-            : const Icon(Icons.logout),
-        label: Text(
-          tr('Se déconnecter', 'Log out', 'تسجيل الخروج'),
-        ),
-        style: OutlinedButton.styleFrom(
-          foregroundColor: AppColors.error,
-          side: const BorderSide(color: AppColors.error),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget buildContent() {
-    return RefreshIndicator(
-      onRefresh: loadProfile,
-      color: AppColors.primary,
-      child: ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(16),
-        children: [
-          buildProfileHeader(),
-
-          sectionTitle(
-            tr(
-              'Informations personnelles',
-              'Personal information',
-              'المعلومات الشخصية',
-            ),
-            Icons.person_outline,
-          ),
-
-          buildPersonalInformation(),
-
-          sectionTitle(
-            tr(
-              'Modifier mon profil',
-              'Edit my profile',
-              'تعديل ملفي الشخصي',
-            ),
-            Icons.edit_outlined,
-          ),
-
-          if (cities.isEmpty)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: Text(
-                tr(
-                  'Impossible de charger la liste des villes. '
-                      'Vous pouvez modifier les autres informations.',
-                  'Unable to load cities. You can still edit other information.',
-                  'تعذر تحميل المدن. يمكنك تعديل المعلومات الأخرى.',
-                ),
-                style: const TextStyle(
-                  color: AppColors.error,
-                  fontSize: 12,
-                ),
-              ),
-            ),
-
-          buildEditForm(),
-
-          sectionTitle(
-            tr('Mes compétences', 'My skills', 'مهاراتي'),
-            Icons.workspace_premium_outlined,
-          ),
-
-          buildSkillsButton(),
-
-          const SizedBox(height: 25),
-
-          buildLogoutButton(),
-
-          const SizedBox(height: 25),
-        ],
-      ),
-    );
-  }
+  // BUILD
 
   @override
   Widget build(BuildContext context) {
     return Theme(
       data: Theme.of(context).copyWith(
         textTheme: Theme.of(context).textTheme.apply(
-          fontFamily: widget.selectedLanguage == 'العربية' ? 'Cairo' : 'Inter',
-        ),
+              fontFamily: isArabic ? 'Cairo' : 'Inter',
+            ),
         primaryTextTheme: Theme.of(context).primaryTextTheme.apply(
-          fontFamily: widget.selectedLanguage == 'العربية' ? 'Cairo' : 'Inter',
-        ),
+              fontFamily: isArabic ? 'Cairo' : 'Inter',
+            ),
       ),
       child: Directionality(
-      textDirection:
-      isArabic ? TextDirection.rtl : TextDirection.ltr,
-      child: Scaffold(
-        backgroundColor: AppColors.background,
-        body: isLoading
-            ? const Center(
-          child: CircularProgressIndicator(
-            color: AppColors.primary,
-          ),
-        )
-            : errorMessage != null
-            ? Center(
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(
-                  Icons.cloud_off,
-                  size: 55,
-                  color: AppColors.secondaryText,
-                ),
-                const SizedBox(height: 15),
-                Text(
-                  errorMessage!,
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 15),
-                ElevatedButton.icon(
-                  onPressed: loadProfile,
-                  icon: const Icon(Icons.refresh),
-                  label: Text(
-                    tr('Réessayer', 'Retry', 'إعادة المحاولة'),
+        textDirection:
+            isArabic ? TextDirection.rtl : TextDirection.ltr,
+        child: Scaffold(
+          backgroundColor: _pageBackground,
+          body: isLoading
+              ? const Center(
+                  child: CircularProgressIndicator(
+                    color: _profileGreen,
                   ),
-                ),
-              ],
-            ),
-          ),
-        )
-            : buildContent(),
+                )
+              : errorMessage != null
+                  ? buildErrorState()
+                  : buildProfileContent(),
+        ),
       ),
-    ),
     );
   }
 }

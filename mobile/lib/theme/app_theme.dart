@@ -34,6 +34,9 @@ class AppTheme {
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(bottom: Radius.circular(24)),
+        ),
         titleTextStyle: TextStyle(
           color: AppColors.darkGreen,
           fontSize: 20,
@@ -52,10 +55,10 @@ class AppTheme {
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(18),
           side: const BorderSide(
             color: AppColors.border,
-            width: 0.7,
+            width: 0.6,
           ),
         ),
       ),
@@ -75,7 +78,7 @@ class AppTheme {
             fontFamily: 'Inter',
           ),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(16),
           ),
         ),
       ),
@@ -114,7 +117,7 @@ class AppTheme {
       // Input Fields
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: AppColors.inputBackground,
+        fillColor: Colors.white,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 16,
           vertical: 17,
@@ -166,7 +169,9 @@ class AppTheme {
       // Navigation Bar
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: AppColors.surface,
-        elevation: 0,
+        surfaceTintColor: Colors.transparent,
+        shadowColor: AppColors.primaryDark,
+        elevation: 8,
         height: 72,
         indicatorColor: AppColors.primaryLight,
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
@@ -203,6 +208,22 @@ class AppTheme {
         elevation: 3,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.all(Radius.circular(16)),
+        ),
+      ),
+
+      // Chips
+      chipTheme: ChipThemeData(
+        backgroundColor: AppColors.primaryLight,
+        selectedColor: AppColors.primary,
+        labelStyle: const TextStyle(
+          color: AppColors.primaryDark,
+          fontWeight: FontWeight.w600,
+          fontFamily: 'Inter',
+        ),
+        secondaryLabelStyle: const TextStyle(color: Colors.white),
+        side: BorderSide.none,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
         ),
       ),
 

@@ -131,6 +131,10 @@ class _AdminProfileScreenState extends State<AdminProfileScreen> {
       SnackBar(
         content: Text(message),
         backgroundColor: error ? AppColors.error : AppColors.primary,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+        ),
       ),
     );
   }
@@ -139,7 +143,27 @@ class _AdminProfileScreenState extends State<AdminProfileScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(tr('Déconnexion', 'Logout', 'تسجيل الخروج')),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+        ),
+        title: Row(
+          children: [
+            const Icon(
+              Icons.logout_rounded,
+              color: AppColors.error,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                tr('Déconnexion', 'Logout', 'تسجيل الخروج'),
+                style: const TextStyle(
+                  color: AppColors.darkGreen,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ],
+        ),
         content: Text(
           tr(
             'Voulez-vous vraiment vous déconnecter ?',
@@ -156,6 +180,9 @@ class _AdminProfileScreenState extends State<AdminProfileScreen> {
             style: ElevatedButton.styleFrom(
               backgroundColor: AppColors.error,
               foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
             onPressed: () => Navigator.pop(dialogContext, true),
             child: Text(tr('Déconnexion', 'Logout', 'تسجيل الخروج')),
@@ -188,10 +215,11 @@ class _AdminProfileScreenState extends State<AdminProfileScreen> {
               selectedLanguage: widget.selectedLanguage,
             ),
           ),
-              (route) => false,
+          (route) => false,
         );
       } else {
         setState(() => isLoggingOut = false);
+
         showMessage(
           response['message']?.toString() ??
               tr(
@@ -206,6 +234,7 @@ class _AdminProfileScreenState extends State<AdminProfileScreen> {
       if (!mounted) return;
 
       setState(() => isLoggingOut = false);
+
       showMessage(
         tr(
           'Erreur lors de la déconnexion.',
@@ -222,47 +251,64 @@ class _AdminProfileScreenState extends State<AdminProfileScreen> {
     return Theme(
       data: Theme.of(context).copyWith(
         textTheme: Theme.of(context).textTheme.apply(
-          fontFamily: widget.selectedLanguage == 'العربية' ? 'Cairo' : 'Inter',
-        ),
+              fontFamily: isArabic ? 'Cairo' : 'Inter',
+            ),
         primaryTextTheme: Theme.of(context).primaryTextTheme.apply(
-          fontFamily: widget.selectedLanguage == 'العربية' ? 'Cairo' : 'Inter',
-        ),
+              fontFamily: isArabic ? 'Cairo' : 'Inter',
+            ),
       ),
       child: Directionality(
-      textDirection: isArabic ? TextDirection.rtl : TextDirection.ltr,
-      child: Scaffold(
-        backgroundColor: AppColors.background,
-        appBar: AppBar(
-          elevation: 0,
-          scrolledUnderElevation: 0,
-          foregroundColor: Colors.white,
-          backgroundColor: AppColors.primary,
-          title: Text(
-            tr('Mon profil', 'My profile', 'ملفي الشخصي'),
-            style: const TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.bold,
+        textDirection: isArabic ? TextDirection.rtl : TextDirection.ltr,
+        child: Scaffold(
+          backgroundColor: AppColors.background,
+          appBar: AppBar(
+            toolbarHeight: 68,
+            surfaceTintColor: Colors.transparent,
+            flexibleSpace: Container(
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    Color(0xFF0F5C37),
+                    Color(0xFF1B7F4D),
+                  ],
+                ),
+              ),
             ),
+            centerTitle: true,
+            elevation: 0,
+            scrolledUnderElevation: 0,
+            foregroundColor: Colors.white,
+            backgroundColor: AppColors.primary,
+            title: Text(
+              tr('Mon profil', 'My profile', 'ملفي الشخصي'),
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+                fontSize: 17,
+              ),
+            ),
+            actions: [
+              IconButton(
+                onPressed: isLoading ? null : loadProfile,
+                icon: const Icon(Icons.refresh),
+                tooltip: tr('Actualiser', 'Refresh', 'تحديث'),
+              ),
+              const SizedBox(width: 5),
+            ],
           ),
-          actions: [
-            IconButton(
-              onPressed: isLoading ? null : loadProfile,
-              icon: const Icon(Icons.refresh),
-              tooltip: tr('Actualiser', 'Refresh', 'تحديث'),
-            ),
-          ],
+          body: isLoading
+              ? const Center(
+                  child: CircularProgressIndicator(
+                    color: AppColors.primary,
+                  ),
+                )
+              : errorMessage != null
+                  ? _buildError()
+                  : _buildProfile(),
         ),
-        body: isLoading
-            ? const Center(
-          child: CircularProgressIndicator(
-            color: AppColors.primary,
-          ),
-        )
-            : errorMessage != null
-            ? _buildError()
-            : _buildProfile(),
       ),
-    ),
     );
   }
 
@@ -273,18 +319,41 @@ class _AdminProfileScreenState extends State<AdminProfileScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(
-              Icons.error_outline,
-              color: AppColors.error,
-              size: 45,
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                color: AppColors.error.withValues(alpha: 0.08),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.error_outline,
+                color: AppColors.error,
+                size: 42,
+              ),
             ),
-            const SizedBox(height: 12),
-            Text(errorMessage!, textAlign: TextAlign.center),
-            const SizedBox(height: 16),
+            const SizedBox(height: 15),
+            Text(
+              errorMessage!,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: AppColors.darkGreen,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+            const SizedBox(height: 18),
             ElevatedButton.icon(
               onPressed: loadProfile,
               icon: const Icon(Icons.refresh),
-              label: Text(tr('Réessayer', 'Retry', 'إعادة المحاولة')),
+              label: Text(
+                tr('Réessayer', 'Retry', 'إعادة المحاولة'),
+              ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
             ),
           ],
         ),
@@ -298,87 +367,79 @@ class _AdminProfileScreenState extends State<AdminProfileScreen> {
       color: AppColors.primary,
       child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 25),
         child: Column(
           children: [
-            const SizedBox(height: 15),
-            CircleAvatar(
-              radius: 52,
-              backgroundColor: AppColors.primary.withValues(alpha: 0.12),
-              child: const Icon(
-                Icons.admin_panel_settings,
-                size: 55,
-                color: AppColors.primary,
-              ),
-            ),
-            const SizedBox(height: 14),
-            Text(
-              fullName,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-                color: AppColors.darkGreen,
-              ),
-            ),
-            const SizedBox(height: 5),
-            Text(
-              tr('Administrateur', 'Administrator', 'المسؤول'),
-              style: const TextStyle(color: AppColors.secondaryText),
-            ),
-            const SizedBox(height: 5),
-            Text(
-              tr(
-                'Gestion de la plateforme MOTATWI3',
-                'MOTATWI3 platform management',
-                'إدارة منصة متطوع',
-              ),
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: AppColors.secondaryText),
-            ),
-            const SizedBox(height: 30),
+            _buildProfileHeader(),
+            const SizedBox(height: 25),
+
             _sectionTitle(
               tr(
                 'Informations personnelles',
                 'Personal information',
                 'المعلومات الشخصية',
               ),
+              Icons.person_outline_rounded,
             ),
-            const SizedBox(height: 15),
+            const SizedBox(height: 13),
+
             _infoField(
               label: tr('Nom complet', 'Full name', 'الاسم الكامل'),
               value: fullName,
               icon: Icons.person_outline,
             ),
-            const SizedBox(height: 15),
+            const SizedBox(height: 12),
+
             _infoField(
-              label: tr('Adresse e-mail', 'Email address', 'البريد الإلكتروني'),
+              label: tr(
+                'Adresse e-mail',
+                'Email address',
+                'البريد الإلكتروني',
+              ),
               value: email,
               icon: Icons.email_outlined,
             ),
-            const SizedBox(height: 15),
+            const SizedBox(height: 12),
+
             _infoField(
               label: tr('Téléphone', 'Phone', 'الهاتف'),
               value: phone,
               icon: Icons.phone_outlined,
             ),
-            const SizedBox(height: 15),
+            const SizedBox(height: 12),
+
             _infoField(
-              label: tr('Langue du compte', 'Account language', 'لغة الحساب'),
+              label: tr(
+                'Langue du compte',
+                'Account language',
+                'لغة الحساب',
+              ),
               value: language,
-              icon: Icons.language,
+              icon: Icons.language_rounded,
             ),
-            const SizedBox(height: 12),
+
+            const SizedBox(height: 14),
             _infoNotice(),
-            const SizedBox(height: 30),
-            _sectionTitle(tr('Paramètres', 'Settings', 'الإعدادات')),
-            const SizedBox(height: 12),
+
+            const SizedBox(height: 27),
+
+            _sectionTitle(
+              tr('Paramètres', 'Settings', 'الإعدادات'),
+              Icons.settings_outlined,
+            ),
+            const SizedBox(height: 13),
+
             _settingsTile(
-              icon: Icons.lock_outline,
+              icon: Icons.lock_outline_rounded,
               title: tr(
                 'Modifier le mot de passe',
                 'Change password',
                 'تغيير كلمة المرور',
+              ),
+              subtitle: tr(
+                'Gérer la sécurité de votre compte',
+                'Manage your account security',
+                'إدارة أمان حسابك',
               ),
               onTap: () => showMessage(
                 tr(
@@ -388,9 +449,19 @@ class _AdminProfileScreenState extends State<AdminProfileScreen> {
                 ),
               ),
             ),
+
             _settingsTile(
               icon: Icons.notifications_outlined,
-              title: tr('Notifications', 'Notifications', 'الإشعارات'),
+              title: tr(
+                'Notifications',
+                'Notifications',
+                'الإشعارات',
+              ),
+              subtitle: tr(
+                'Préférences de notification',
+                'Notification preferences',
+                'تفضيلات الإشعارات',
+              ),
               onTap: () => showMessage(
                 tr(
                   'Paramètres des notifications prochainement.',
@@ -399,12 +470,18 @@ class _AdminProfileScreenState extends State<AdminProfileScreen> {
                 ),
               ),
             ),
+
             _settingsTile(
-              icon: Icons.info_outline,
+              icon: Icons.info_outline_rounded,
               title: tr(
                 'À propos de MOTATWI3',
                 'About MOTATWI3',
                 'حول متطوع',
+              ),
+              subtitle: tr(
+                'Informations sur la plateforme',
+                'Platform information',
+                'معلومات حول المنصة',
               ),
               onTap: () {
                 showAboutDialog(
@@ -419,36 +496,169 @@ class _AdminProfileScreenState extends State<AdminProfileScreen> {
                 );
               },
             ),
+
             const SizedBox(height: 25),
-            SizedBox(
-              width: double.infinity,
-              height: 48,
-              child: OutlinedButton.icon(
-                onPressed: isLoggingOut ? null : showLogoutDialog,
-                icon: isLoggingOut
-                    ? const SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-                    : const Icon(Icons.logout, color: AppColors.error),
-                label: Text(
-                  isLoggingOut
-                      ? tr(
-                    'Déconnexion...',
-                    'Logging out...',
-                    'جار تسجيل الخروج...',
-                  )
-                      : tr('Déconnexion', 'Logout', 'تسجيل الخروج'),
-                  style: const TextStyle(color: AppColors.error),
-                ),
-                style: OutlinedButton.styleFrom(
-                  side: const BorderSide(color: AppColors.error),
-                ),
+            _buildLogoutButton(),
+            const SizedBox(height: 10),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildProfileHeader() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(20, 25, 20, 23),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Color(0xFF0F5C37),
+            Color(0xFF237A57),
+          ],
+        ),
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.primary.withValues(alpha: 0.18),
+            blurRadius: 14,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Column(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(5),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: Colors.white.withValues(alpha: 0.55),
+                width: 2,
               ),
             ),
-            const SizedBox(height: 25),
-          ],
+            child: const CircleAvatar(
+              radius: 43,
+              backgroundColor: Colors.white,
+              child: Icon(
+                Icons.admin_panel_settings_rounded,
+                size: 48,
+                color: AppColors.primary,
+              ),
+            ),
+          ),
+          const SizedBox(height: 15),
+          Text(
+            fullName,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.bold,
+              color: Colors.white,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: 13,
+              vertical: 6,
+            ),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.16),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                color: Colors.white.withValues(alpha: 0.25),
+              ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.verified_user_outlined,
+                  color: Colors.white,
+                  size: 15,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  tr(
+                    'Administrateur',
+                    'Administrator',
+                    'المسؤول',
+                  ),
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 12,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            tr(
+              'Gestion de la plateforme MOTATWI3',
+              'MOTATWI3 platform management',
+              'إدارة منصة متطوع',
+            ),
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: Colors.white.withValues(alpha: 0.85),
+              fontSize: 12,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLogoutButton() {
+    return SizedBox(
+      width: double.infinity,
+      height: 52,
+      child: OutlinedButton.icon(
+        onPressed: isLoggingOut ? null : showLogoutDialog,
+        icon: isLoggingOut
+            ? const SizedBox(
+                width: 19,
+                height: 19,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: AppColors.error,
+                ),
+              )
+            : const Icon(
+                Icons.logout_rounded,
+                color: AppColors.error,
+              ),
+        label: Text(
+          isLoggingOut
+              ? tr(
+                  'Déconnexion...',
+                  'Logging out...',
+                  'جار تسجيل الخروج...',
+                )
+              : tr(
+                  'Déconnexion',
+                  'Logout',
+                  'تسجيل الخروج',
+                ),
+          style: const TextStyle(
+            color: AppColors.error,
+            fontWeight: FontWeight.bold,
+            fontSize: 14,
+          ),
+        ),
+        style: OutlinedButton.styleFrom(
+          side: BorderSide(
+            color: AppColors.error.withValues(alpha: 0.5),
+          ),
+          backgroundColor: AppColors.error.withValues(alpha: 0.04),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
         ),
       ),
     );
@@ -457,15 +667,22 @@ class _AdminProfileScreenState extends State<AdminProfileScreen> {
   Widget _infoNotice() {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(13),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppColors.accent.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(12),
+        color: AppColors.accent.withValues(alpha: 0.11),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: AppColors.accent.withValues(alpha: 0.20),
+        ),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.info_outline, color: AppColors.accent),
+          const Icon(
+            Icons.info_outline_rounded,
+            color: AppColors.accent,
+            size: 21,
+          ),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
@@ -474,7 +691,11 @@ class _AdminProfileScreenState extends State<AdminProfileScreen> {
                 'Profile information is displayed from your account. Editing will be available when a dedicated backend endpoint is added.',
                 'تُعرض معلومات الملف الشخصي من حسابك. ستتوفر إمكانية التعديل عند إضافة مسار مخصص في الخادم.',
               ),
-              style: const TextStyle(fontSize: 12),
+              style: const TextStyle(
+                fontSize: 11,
+                color: AppColors.darkGreen,
+                height: 1.5,
+              ),
             ),
           ),
         ],
@@ -482,17 +703,34 @@ class _AdminProfileScreenState extends State<AdminProfileScreen> {
     );
   }
 
-  Widget _sectionTitle(String title) {
-    return Align(
-      alignment: isArabic ? Alignment.centerRight : Alignment.centerLeft,
-      child: Text(
-        title,
-        style: const TextStyle(
-          fontSize: 17,
-          fontWeight: FontWeight.bold,
-          color: AppColors.darkGreen,
+  Widget _sectionTitle(String title, IconData icon) {
+    return Row(
+      children: [
+        Container(
+          width: 34,
+          height: 34,
+          decoration: BoxDecoration(
+            color: AppColors.primary.withValues(alpha: 0.10),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Icon(
+            icon,
+            color: AppColors.primary,
+            size: 19,
+          ),
         ),
-      ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            title,
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+              color: AppColors.darkGreen,
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -503,18 +741,34 @@ class _AdminProfileScreenState extends State<AdminProfileScreen> {
   }) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
+      padding: const EdgeInsets.symmetric(
+        horizontal: 15,
+        vertical: 15,
+      ),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: Colors.grey.withValues(alpha: 0.15),
+          color: AppColors.primary.withValues(alpha: 0.08),
         ),
+        boxShadow: AppColors.softShadow,
       ),
       child: Row(
         children: [
-          Icon(icon, color: AppColors.primary),
-          const SizedBox(width: 12),
+          Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              color: AppColors.primary.withValues(alpha: 0.09),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(
+              icon,
+              color: AppColors.primary,
+              size: 21,
+            ),
+          ),
+          const SizedBox(width: 13),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -522,7 +776,7 @@ class _AdminProfileScreenState extends State<AdminProfileScreen> {
                 Text(
                   label,
                   style: const TextStyle(
-                    fontSize: 12,
+                    fontSize: 11,
                     color: AppColors.secondaryText,
                   ),
                 ),
@@ -530,7 +784,7 @@ class _AdminProfileScreenState extends State<AdminProfileScreen> {
                 Text(
                   value,
                   style: const TextStyle(
-                    fontSize: 14,
+                    fontSize: 13,
                     fontWeight: FontWeight.w600,
                     color: AppColors.darkGreen,
                   ),
@@ -546,14 +800,58 @@ class _AdminProfileScreenState extends State<AdminProfileScreen> {
   Widget _settingsTile({
     required IconData icon,
     required String title,
+    required String subtitle,
     required VoidCallback onTap,
   }) {
-    return Card(
+    return Container(
       margin: const EdgeInsets.only(bottom: 10),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: AppColors.primary.withValues(alpha: 0.08),
+        ),
+        boxShadow: AppColors.softShadow,
+      ),
       child: ListTile(
-        leading: Icon(icon, color: AppColors.primary),
-        title: Text(title),
-        trailing: const Icon(Icons.chevron_right),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 15,
+          vertical: 6,
+        ),
+        leading: Container(
+          width: 42,
+          height: 42,
+          decoration: BoxDecoration(
+            color: AppColors.primary.withValues(alpha: 0.09),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Icon(
+            icon,
+            color: AppColors.primary,
+            size: 21,
+          ),
+        ),
+        title: Text(
+          title,
+          style: const TextStyle(
+            fontWeight: FontWeight.w600,
+            fontSize: 13,
+            color: AppColors.darkGreen,
+          ),
+        ),
+        subtitle: Text(
+          subtitle,
+          style: const TextStyle(
+            fontSize: 11,
+            color: AppColors.secondaryText,
+          ),
+        ),
+        trailing: Icon(
+          isArabic
+              ? Icons.chevron_left_rounded
+              : Icons.chevron_right_rounded,
+          color: AppColors.secondaryText,
+        ),
         onTap: onTap,
       ),
     );

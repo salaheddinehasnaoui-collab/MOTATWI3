@@ -1,8 +1,15 @@
 
 import 'package:flutter/material.dart';
 
+import 'volunteer_activity_details_screen.dart';
 import '../../services/api_service.dart';
-import '../../theme/app_colors.dart';
+
+const Color _greenDark = Color(0xFF18563D);
+const Color _green = Color(0xFF237A57);
+const Color _greenLight = Color(0xFFE8F4EC);
+const Color _textDark = Color(0xFF18563D);
+const Color _textGrey = Color(0xFF6B7280);
+const Color _background = Color(0xFFF7F8F4);
 
 class VolunteerActivitiesScreen extends StatefulWidget {
   final String selectedLanguage;
@@ -47,52 +54,65 @@ class _VolunteerActivitiesScreenState
   }
 
   Future<void> loadActivities() async {
-    setState(() {
-      isLoading = true;
-      errorMessage = null;
-    });
-
-    final result = await ApiService.get('activities');
-
-    if (!mounted) return;
-
-    if (result['success'] == true) {
-      final data = result['data'];
-      final response = data is Map ? data['activities'] : null;
-
-      List<dynamic> loadedActivities = [];
-
-      if (response is Map && response['data'] is List) {
-        loadedActivities = response['data'];
-      } else if (response is List) {
-        loadedActivities = response;
-      }
-
-      final categoryNames = <String>{allCategoryLabel};
-
-      for (final activity in loadedActivities) {
-        if (activity is Map) {
-          final name = _localizedName(activity['category']);
-
-          if (name.isNotEmpty) categoryNames.add(name);
-        }
-      }
-
+    if (mounted) {
       setState(() {
-        activities = loadedActivities;
-        categories = categoryNames.toList();
-        selectedCategory = allCategoryLabel;
-        isLoading = false;
+        isLoading = true;
+        errorMessage = null;
       });
-    } else {
+    }
+
+    try {
+      final result = await ApiService.get('activities');
+
+      if (!mounted) return;
+
+      if (result['success'] == true) {
+        final data = result['data'];
+        final response = data is Map ? data['activities'] : null;
+
+        List<dynamic> loadedActivities = [];
+
+        if (response is Map && response['data'] is List) {
+          loadedActivities = response['data'];
+        } else if (response is List) {
+          loadedActivities = response;
+        }
+
+        final categoryNames = <String>{allCategoryLabel};
+
+        for (final activity in loadedActivities) {
+          if (activity is Map) {
+            final name = _localizedName(activity['category']);
+            if (name.isNotEmpty) categoryNames.add(name);
+          }
+        }
+
+        setState(() {
+          activities = loadedActivities;
+          categories = categoryNames.toList();
+          selectedCategory = allCategoryLabel;
+          isLoading = false;
+        });
+      } else {
+        setState(() {
+          isLoading = false;
+          errorMessage = result['message']?.toString() ??
+              tr(
+                'Impossible de charger les activités.',
+                'Unable to load activities.',
+                'تعذر تحميل الأنشطة.',
+              );
+        });
+      }
+    } catch (_) {
+      if (!mounted) return;
       setState(() {
         isLoading = false;
-        errorMessage = result['message']?.toString() ??
-            tr(
-              'Impossible de charger les activités.',
-              'Unable to load activities.',
-              'تعذر تحميل الأنشطة.',
-            );
+        errorMessage = tr(
+          'Une erreur est survenue lors du chargement.',
+          'An error occurred while loading activities.',
+          'حدث خطأ أثناء تحميل الأنشطة.',
+        );
       });
     }
   }
@@ -114,12 +134,12 @@ class _VolunteerActivitiesScreenState
     value ??= object['nom_en']?.toString();
     value ??= object['nom_ar']?.toString();
     value ??= object['nom']?.toString();
+    value ??= object['name']?.toString();
 
     return value ?? '';
   }
 
-  String _categoryName(dynamic category) =>
-      _localizedName(category);
+  String _categoryName(dynamic category) => _localizedName(category);
 
   String _cityName(dynamic city) => _localizedName(city);
 
@@ -168,10 +188,13 @@ class _VolunteerActivitiesScreenState
       if (activity is! Map) return false;
 
       final title =
-      (activity['titre'] ?? '').toString().toLowerCase();
+          (activity['titre'] ?? activity['title'] ?? '')
+              .toString()
+              .toLowerCase();
+
       final city = _cityName(activity['city']).toLowerCase();
       final category = _categoryName(activity['category']);
-      final query = searchQuery.toLowerCase();
+      final query = searchQuery.toLowerCase().trim();
 
       final matchesSearch =
           title.contains(query) || city.contains(query);
@@ -216,6 +239,33 @@ class _VolunteerActivitiesScreenState
     return Icons.favorite_border;
   }
 
+  Widget _imagePlaceholder({double iconSize = 55}) {
+    return Container(
+      color: _greenLight,
+      child: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.volunteer_activism_outlined,
+              size: iconSize,
+              color: _green.withAlpha(150),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'MOTATWI3',
+              style: TextStyle(
+                color: _green,
+                fontSize: 13,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _activityImage(dynamic activity, {double height = 190}) {
     final url = _imageUrl(activity);
 
@@ -225,52 +275,23 @@ class _VolunteerActivitiesScreenState
       child: url == null
           ? _imagePlaceholder()
           : Image.network(
-        url,
-        fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) => _imagePlaceholder(),
-        loadingBuilder: (context, child, progress) {
-          if (progress == null) return child;
+              url,
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => _imagePlaceholder(),
+              loadingBuilder: (context, child, progress) {
+                if (progress == null) return child;
 
-          return Container(
-            color: const Color(0xFFE8F0EB),
-            child: const Center(
-              child: CircularProgressIndicator(
-                color: AppColors.primary,
-              ),
+                return Container(
+                  color: _greenLight,
+                  child: const Center(
+                    child: CircularProgressIndicator(
+                      color: _green,
+                      strokeWidth: 2,
+                    ),
+                  ),
+                );
+              },
             ),
-          );
-        },
-      ),
-    );
-  }
-
-  Widget _imagePlaceholder() {
-    return Container(
-      color: const Color(0xFFE8F0EB),
-      child: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.volunteer_activism_outlined,
-              size: 55,
-              color: AppColors.primary.withAlpha(150),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              tr(
-                'MOTATWI3',
-                'MOTATWI3',
-                'متطوع',
-              ),
-              style: const TextStyle(
-                color: AppColors.primary,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 
@@ -281,6 +302,7 @@ class _VolunteerActivitiesScreenState
         builder: (_) => VolunteerActivityDetailsScreen(
           activityId: activity['id'].toString(),
           selectedLanguage: widget.selectedLanguage,
+          initialActivity: Map<String, dynamic>.from(activity),
         ),
       ),
     );
@@ -291,108 +313,210 @@ class _VolunteerActivitiesScreenState
     return Theme(
       data: Theme.of(context).copyWith(
         textTheme: Theme.of(context).textTheme.apply(
-          fontFamily: widget.selectedLanguage == 'العربية' ? 'Cairo' : 'Inter',
-        ),
+              fontFamily: isArabic ? 'Cairo' : 'Inter',
+            ),
         primaryTextTheme: Theme.of(context).primaryTextTheme.apply(
-          fontFamily: widget.selectedLanguage == 'العربية' ? 'Cairo' : 'Inter',
-        ),
+              fontFamily: isArabic ? 'Cairo' : 'Inter',
+            ),
       ),
       child: Directionality(
-      textDirection: isArabic ? TextDirection.rtl : TextDirection.ltr,
-      child: Scaffold(
-        backgroundColor: AppColors.background,
-        appBar: AppBar(
-          foregroundColor: Colors.white,
-          title: Text(
-            tr('Activités', 'Activities', 'الأنشطة'),
-            style: const TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.bold,
-            ),
+        textDirection:
+            isArabic ? TextDirection.rtl : TextDirection.ltr,
+        child: Scaffold(
+          backgroundColor: _background,
+          body: Column(
+            children: [
+              _buildHeader(),
+              _buildSearchSection(),
+              _buildCategoryFilters(),
+              Expanded(child: _buildBody()),
+            ],
           ),
-          backgroundColor: AppColors.primary,
-          elevation: 0,
-          centerTitle: false,
-          actions: [
-            IconButton(
-              onPressed: loadActivities,
-              icon: const Icon(
-                Icons.refresh,
+        ),
+      ),
+    );
+  }
+
+  // Header unifié avec les autres pages du bénévole.
+  Widget _buildHeader() {
+    final safeTop = MediaQuery.of(context).padding.top;
+
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.fromLTRB(22, safeTop + 16, 22, 27),
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          colors: [
+            Color(0xFF237A57),
+            Color(0xFF18563D),
+          ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.only(
+          bottomLeft: Radius.circular(24),
+          bottomRight: Radius.circular(24),
+        ),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              tr('Activités', 'Activities', 'الأنشطة'),
+              style: const TextStyle(
                 color: Colors.white,
+                fontSize: 22,
+                fontWeight: FontWeight.w800,
               ),
             ),
-          ],
+          ),
+          IconButton(
+            tooltip: tr('Actualiser', 'Refresh', 'تحديث'),
+            onPressed: isLoading ? null : loadActivities,
+            icon: const Icon(
+              Icons.refresh_rounded,
+              color: Colors.white,
+              size: 23,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSearchSection() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(18, 20, 18, 16),
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.only(
+          bottomLeft: Radius.circular(24),
+          bottomRight: Radius.circular(24),
         ),
-        body: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
-              child: TextField(
-                onChanged: (value) {
-                  setState(() => searchQuery = value);
-                },
-                decoration: InputDecoration(
-                  hintText: tr(
-                    'Rechercher une activité ou une ville...',
-                    'Search for an activity or city...',
-                    'ابحث عن نشاط أو مدينة...',
-                  ),
-                  prefixIcon: const Icon(
-                    Icons.search,
-                    color: AppColors.primary,
-                  ),
-                  filled: true,
-                  fillColor: Colors.white,
-                  contentPadding: const EdgeInsets.symmetric(
-                    vertical: 15,
-                  ),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: BorderSide.none,
-                  ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            tr(
+              'Trouvez une mission qui vous inspire',
+              'Find a cause that inspires you',
+              'اكتشف فرصة تطوعية تلهمك',
+            ),
+            style: const TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+              color: _textDark,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            tr(
+              'Chaque geste compte. Faites la différence.',
+              'Every action matters. Make a difference.',
+              'كل مساهمة تصنع الفرق.',
+            ),
+            style: const TextStyle(
+              fontSize: 13,
+              color: _textGrey,
+            ),
+          ),
+          const SizedBox(height: 17),
+          Container(
+            decoration: BoxDecoration(
+              color: _background,
+              borderRadius: BorderRadius.circular(15),
+              border: Border.all(
+                color: const Color(0xFFE7ECE8),
+              ),
+            ),
+            child: TextField(
+              onChanged: (value) {
+                setState(() => searchQuery = value);
+              },
+              decoration: InputDecoration(
+                hintText: tr(
+                  'Rechercher une activité ou une ville...',
+                  'Search for an activity or city...',
+                  'ابحث عن نشاط أو مدينة...',
+                ),
+                hintStyle: const TextStyle(
+                  fontSize: 13,
+                  color: _textGrey,
+                ),
+                prefixIcon: const Icon(
+                  Icons.search_rounded,
+                  color: _green,
+                  size: 23,
+                ),
+                suffixIcon: searchQuery.isNotEmpty
+                    ? IconButton(
+                        onPressed: () {
+                          setState(() => searchQuery = '');
+                        },
+                        icon: const Icon(
+                          Icons.close_rounded,
+                          size: 19,
+                          color: _textGrey,
+                        ),
+                      )
+                    : null,
+                border: InputBorder.none,
+                contentPadding: const EdgeInsets.symmetric(
+                  vertical: 16,
+                  horizontal: 12,
                 ),
               ),
             ),
-
-            SizedBox(
-              height: 44,
-              child: ListView.builder(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                itemCount: categories.length,
-                itemBuilder: (context, index) {
-                  final category = categories[index];
-                  final selected = selectedCategory == category;
-
-                  return Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: ChoiceChip(
-                      label: Text(category),
-                      selected: selected,
-                      selectedColor: AppColors.primary,
-                      backgroundColor: Colors.white,
-                      labelStyle: TextStyle(
-                        color: selected
-                            ? Colors.white
-                            : AppColors.darkGreen,
-                        fontWeight: FontWeight.w600,
-                      ),
-                      onSelected: (_) {
-                        setState(() => selectedCategory = category);
-                      },
-                    ),
-                  );
-                },
-              ),
-            ),
-
-            const SizedBox(height: 12),
-
-            Expanded(child: _buildBody()),
-          ],
-        ),
+          ),
+        ],
       ),
-    ),
+    );
+  }
+
+  Widget _buildCategoryFilters() {
+    if (categories.isEmpty) {
+      return const SizedBox(height: 15);
+    }
+
+    return SizedBox(
+      height: 65,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(
+          horizontal: 18,
+          vertical: 12,
+        ),
+        itemCount: categories.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 9),
+        itemBuilder: (context, index) {
+          final category = categories[index];
+          final selected = selectedCategory == category;
+
+          return ChoiceChip(
+            label: Text(category),
+            selected: selected,
+            showCheckmark: false,
+            selectedColor: _green,
+            backgroundColor: Colors.white,
+            side: BorderSide(
+              color: selected ? _green : const Color(0xFFE5EAE6),
+            ),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(22),
+            ),
+            labelStyle: TextStyle(
+              color: selected ? Colors.white : _textDark,
+              fontWeight: FontWeight.w600,
+              fontSize: 12,
+            ),
+            onSelected: (_) {
+              setState(() => selectedCategory = category);
+            },
+          );
+        },
+      ),
     );
   }
 
@@ -400,7 +524,8 @@ class _VolunteerActivitiesScreenState
     if (isLoading) {
       return const Center(
         child: CircularProgressIndicator(
-          color: AppColors.primary,
+          color: _green,
+          strokeWidth: 2.5,
         ),
       );
     }
@@ -408,22 +533,48 @@ class _VolunteerActivitiesScreenState
     if (errorMessage != null) {
       return Center(
         child: Padding(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.all(25),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(
-                Icons.wifi_off,
-                size: 55,
-                color: AppColors.secondaryText,
+              Container(
+                padding: const EdgeInsets.all(22),
+                decoration: const BoxDecoration(
+                  color: _greenLight,
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.wifi_off_rounded,
+                  size: 40,
+                  color: _green,
+                ),
               ),
-              const SizedBox(height: 12),
-              Text(errorMessage!, textAlign: TextAlign.center),
-              const SizedBox(height: 16),
-              ElevatedButton(
+              const SizedBox(height: 17),
+              Text(
+                errorMessage!,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: _textGrey,
+                  fontSize: 14,
+                ),
+              ),
+              const SizedBox(height: 20),
+              ElevatedButton.icon(
                 onPressed: loadActivities,
-                child: Text(
+                icon: const Icon(Icons.refresh_rounded),
+                label: Text(
                   tr('Réessayer', 'Retry', 'إعادة المحاولة'),
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: _green,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 22,
+                    vertical: 12,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
               ),
             ],
@@ -435,25 +586,43 @@ class _VolunteerActivitiesScreenState
     final results = filteredActivities;
 
     if (results.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+      return RefreshIndicator(
+        onRefresh: loadActivities,
+        color: _green,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
           children: [
-            const Icon(
-              Icons.search_off,
-              size: 60,
-              color: AppColors.secondaryText,
+            const SizedBox(height: 85),
+            Icon(
+              Icons.search_off_rounded,
+              size: 65,
+              color: _green.withAlpha(130),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 16),
             Text(
               tr(
                 'Aucune activité trouvée.',
                 'No activities found.',
                 'لم يتم العثور على أنشطة.',
               ),
+              textAlign: TextAlign.center,
               style: const TextStyle(
-                color: AppColors.secondaryText,
+                color: _textDark,
                 fontSize: 16,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              tr(
+                'Essayez une autre recherche.',
+                'Try another search.',
+                'جرّب البحث بكلمات أخرى.',
+              ),
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: _textGrey,
+                fontSize: 13,
               ),
             ),
           ],
@@ -463,15 +632,62 @@ class _VolunteerActivitiesScreenState
 
     return RefreshIndicator(
       onRefresh: loadActivities,
-      color: AppColors.primary,
+      color: _green,
       child: ListView.builder(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-        itemCount: results.length,
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 5, 16, 25),
+        itemCount: results.length + 1,
         itemBuilder: (context, index) {
-          final activity = results[index];
+          if (index == 0) {
+            return Padding(
+              padding: const EdgeInsets.only(
+                left: 2,
+                right: 2,
+                top: 5,
+                bottom: 14,
+              ),
+              child: Row(
+                children: [
+                  Text(
+                    tr(
+                      'Activités disponibles',
+                      'Available activities',
+                      'الأنشطة المتاحة',
+                    ),
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.bold,
+                      color: _textDark,
+                    ),
+                  ),
+                  const Spacer(),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 11,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: _greenLight,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      '${results.length} ${tr('résultat(s)', 'result(s)', 'نتيجة')}',
+                      style: const TextStyle(
+                        color: _green,
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }
+
+          final activity = results[index - 1];
 
           final title = (activity['titre'] ??
-              tr('Activité', 'Activity', 'نشاط'))
+                  tr('Activité', 'Activity', 'نشاط'))
               .toString();
 
           final city = _cityName(activity['city']);
@@ -480,692 +696,178 @@ class _VolunteerActivitiesScreenState
           final places =
               activity['nombre_places']?.toString() ?? '0';
 
-          return Card(
-            color: Colors.white,
-            margin: const EdgeInsets.only(bottom: 20),
-            elevation: 2,
-            shadowColor: Colors.black.withAlpha(18),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(18),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: () => openDetails(activity),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Stack(
-                    children: [
-                      _activityImage(activity, height: 190),
-                      if (category.isNotEmpty)
-                        Positioned(
-                          top: 12,
-                          left: isArabic ? null : 12,
-                          right: isArabic ? 12 : null,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 7,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withAlpha(235),
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  _categoryIcon(category),
-                                  size: 15,
-                                  color: AppColors.primary,
-                                ),
-                                const SizedBox(width: 5),
-                                Text(
-                                  category,
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                    color: AppColors.darkGreen,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.darkGreen,
-                          ),
-                        ),
-
-                        if (city.isNotEmpty) ...[
-                          const SizedBox(height: 9),
-                          _infoRow(
-                            Icons.location_on_outlined,
-                            city,
-                          ),
-                        ],
-
-                        const SizedBox(height: 7),
-                        _infoRow(
-                          Icons.calendar_today_outlined,
-                          date,
-                        ),
-
-                        const SizedBox(height: 7),
-                        _infoRow(
-                          Icons.people_outline,
-                          tr(
-                            '$places places',
-                            '$places places',
-                            '$places أماكن',
-                          ),
-                        ),
-
-                        const SizedBox(height: 15),
-
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                tr(
-                                  'Découvrir cette activité',
-                                  'Discover this activity',
-                                  'اكتشف هذا النشاط',
-                                ),
-                                style: const TextStyle(
-                                  color: AppColors.primary,
-                                  fontWeight: FontWeight.w600,
-                                  fontSize: 13,
-                                ),
-                              ),
-                            ),
-                            const Icon(
-                              Icons.arrow_forward,
-                              color: AppColors.primary,
-                              size: 20,
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
+          return _buildActivityCard(
+            activity: activity,
+            title: title,
+            city: city,
+            category: category,
+            date: date,
+            places: places,
           );
         },
       ),
     );
   }
 
-  Widget _infoRow(IconData icon, String text) {
-    return Row(
-      children: [
-        Icon(
-          icon,
-          size: 17,
-          color: AppColors.secondaryText,
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(
-            text,
-            style: const TextStyle(
-              color: AppColors.secondaryText,
-              fontSize: 13,
-            ),
+  Widget _buildActivityCard({
+    required dynamic activity,
+    required String title,
+    required String city,
+    required String category,
+    required String date,
+    required String places,
+  }) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 18),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withAlpha(13),
+            blurRadius: 15,
+            offset: const Offset(0, 5),
           ),
-        ),
-      ],
-    );
-  }
-}
-
-// ============================================================
-// PAGE DETAILS ACTIVITE
-// ============================================================
-
-class VolunteerActivityDetailsScreen extends StatefulWidget {
-  final String activityId;
-  final String selectedLanguage;
-
-  const VolunteerActivityDetailsScreen({
-    super.key,
-    required this.activityId,
-    this.selectedLanguage = 'Français',
-  });
-
-  @override
-  State<VolunteerActivityDetailsScreen> createState() =>
-      _VolunteerActivityDetailsScreenState();
-}
-
-class _VolunteerActivityDetailsScreenState
-    extends State<VolunteerActivityDetailsScreen> {
-  Map<String, dynamic>? activity;
-
-  bool isLoading = true;
-  bool isApplying = false;
-  String? errorMessage;
-
-  bool get isArabic => widget.selectedLanguage == 'العربية';
-  bool get isEnglish => widget.selectedLanguage == 'English';
-
-  String tr(String fr, String en, String ar) {
-    if (isArabic) return ar;
-    if (isEnglish) return en;
-    return fr;
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    loadDetails();
-  }
-
-  Future<void> loadDetails() async {
-    setState(() {
-      isLoading = true;
-      errorMessage = null;
-    });
-
-    final result =
-    await ApiService.get('activities/${widget.activityId}');
-
-    if (!mounted) return;
-
-    if (result['success'] == true) {
-      final data = result['data'];
-      final details = data is Map ? data['activity'] : null;
-
-      if (details is Map) {
-        setState(() {
-          activity = Map<String, dynamic>.from(details);
-          isLoading = false;
-        });
-      } else {
-        setState(() {
-          isLoading = false;
-          errorMessage = tr(
-            'Détails de l’activité indisponibles.',
-            'Activity details are unavailable.',
-            'تفاصيل النشاط غير متوفرة.',
-          );
-        });
-      }
-    } else {
-      setState(() {
-        isLoading = false;
-        errorMessage = result['message']?.toString() ??
-            tr(
-              'Impossible de charger les détails.',
-              'Unable to load details.',
-              'تعذر تحميل التفاصيل.',
-            );
-      });
-    }
-  }
-
-  String _localizedName(dynamic object) {
-    if (object is! Map) return '';
-
-    String? value;
-
-    if (isArabic) {
-      value = object['nom_ar']?.toString();
-    } else if (isEnglish) {
-      value = object['nom_en']?.toString();
-    } else {
-      value = object['nom_fr']?.toString();
-    }
-
-    value ??= object['nom_fr']?.toString();
-    value ??= object['nom_en']?.toString();
-    value ??= object['nom_ar']?.toString();
-    value ??= object['nom']?.toString();
-
-    return value ?? '';
-  }
-
-  String _formatDate(dynamic value) {
-    if (value == null) {
-      return tr('Non précisée', 'Not specified', 'غير محدد');
-    }
-
-    final date = DateTime.tryParse(value.toString());
-    if (date == null) return value.toString();
-
-    final day = date.day.toString().padLeft(2, '0');
-    final month = date.month.toString().padLeft(2, '0');
-
-    return '$day/$month/${date.year}';
-  }
-
-  String? _imageUrl() {
-    if (activity == null) return null;
-
-    dynamic value =
-        activity!['image_url'] ?? activity!['image'];
-
-    if (value is Map) {
-      value = value['url'] ?? value['path'];
-    }
-
-    if (value == null) return null;
-
-    final url = value.toString().trim();
-    final uri = Uri.tryParse(url);
-
-    if (uri == null ||
-        (uri.scheme != 'http' && uri.scheme != 'https')) {
-      return null;
-    }
-
-    return url;
-  }
-
-  Widget _detailsImage() {
-    final url = _imageUrl();
-
-    return SizedBox(
-      width: double.infinity,
-      height: 230,
-      child: url == null
-          ? Container(
-        color: const Color(0xFFE8F0EB),
-        child: const Center(
-          child: Icon(
-            Icons.volunteer_activism_outlined,
-            size: 75,
-            color: AppColors.primary,
-          ),
-        ),
-      )
-          : Image.network(
-        url,
-        fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) => Container(
-          color: const Color(0xFFE8F0EB),
-          child: const Center(
-            child: Icon(
-              Icons.volunteer_activism_outlined,
-              size: 75,
-              color: AppColors.primary,
-            ),
-          ),
-        ),
+        ],
       ),
-    );
-  }
-
-  Future<void> applyForActivity() async {
-    if (isApplying) return;
-
-    setState(() => isApplying = true);
-
-    final result = await ApiService.post(
-      'activities/${widget.activityId}/apply',
-      {},
-    );
-
-    if (!mounted) return;
-
-    setState(() => isApplying = false);
-
-    if (result['success'] == true) {
-      final data = result['data'];
-      final message =
-      data is Map ? data['message']?.toString() : null;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            message ??
-                tr(
-                  'Votre candidature a été envoyée avec succès.',
-                  'Your application was submitted successfully.',
-                  'تم إرسال طلبك بنجاح.',
-                ),
-          ),
-          backgroundColor: AppColors.primary,
-        ),
-      );
-
-      await loadDetails();
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            result['message']?.toString() ??
-                tr(
-                  'Impossible d’envoyer votre candidature.',
-                  'Unable to submit your application.',
-                  'تعذر إرسال طلبك.',
-                ),
-          ),
-          backgroundColor: AppColors.error,
-        ),
-      );
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Theme(
-      data: Theme.of(context).copyWith(
-        textTheme: Theme.of(context).textTheme.apply(
-          fontFamily: widget.selectedLanguage == 'العربية' ? 'Cairo' : 'Inter',
-        ),
-        primaryTextTheme: Theme.of(context).primaryTextTheme.apply(
-          fontFamily: widget.selectedLanguage == 'العربية' ? 'Cairo' : 'Inter',
-        ),
-      ),
-      child: Directionality(
-      textDirection: isArabic ? TextDirection.rtl : TextDirection.ltr,
-      child: Scaffold(
-        backgroundColor: AppColors.background,
-        appBar: AppBar(
-          foregroundColor: Colors.white,
-          title: Text(
-            tr(
-              'Détails de l’activité',
-              'Activity details',
-              'تفاصيل النشاط',
-            ),
-            style: const TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          backgroundColor: AppColors.primary,
-          elevation: 0,
-          iconTheme: const IconThemeData(
-            color: Colors.white,
-          ),
-        ),
-        body: _buildDetailsBody(),
-      ),
-    ),
-    );
-  }
-
-  Widget _buildDetailsBody() {
-    if (isLoading) {
-      return const Center(
-        child: CircularProgressIndicator(
-          color: AppColors.primary,
-        ),
-      );
-    }
-
-    if (errorMessage != null || activity == null) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(20),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => openDetails(activity),
           child: Column(
-            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(
-                Icons.error_outline,
-                size: 55,
-                color: AppColors.error,
-              ),
-              const SizedBox(height: 12),
-              Text(
-                errorMessage ??
-                    tr(
-                      'Activité introuvable.',
-                      'Activity not found.',
-                      'النشاط غير موجود.',
-                    ),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 16),
-              ElevatedButton(
-                onPressed: loadDetails,
-                child: Text(
-                  tr('Réessayer', 'Retry', 'إعادة المحاولة'),
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    final association = activity!['association'];
-    final category = _localizedName(activity!['category']);
-    final city = _localizedName(activity!['city']);
-
-    final accepted = int.tryParse(
-      activity!['accepted_applications_count']?.toString() ??
-          '0',
-    ) ??
-        0;
-
-    final remaining = int.tryParse(
-      activity!['places_restantes']?.toString() ?? '',
-    ) ??
-        ((int.tryParse(
-          activity!['nombre_places']?.toString() ?? '0',
-        ) ??
-            0) -
-            accepted);
-
-    final associationName = association is Map
-        ? (association['nom'] ??
-        association['name'] ??
-        association['nom_association'] ??
-        tr('Association', 'Association', 'جمعية'))
-        .toString()
-        : tr('Association', 'Association', 'جمعية');
-
-    final placesFull = remaining <= 0;
-
-    return Column(
-      children: [
-        Expanded(
-          child: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _detailsImage(),
-
-                Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        activity!['titre']?.toString() ??
-                            tr('Activité', 'Activity', 'نشاط'),
-                        style: const TextStyle(
-                          fontSize: 23,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.darkGreen,
+              Stack(
+                children: [
+                  _activityImage(activity, height: 185),
+                  if (category.isNotEmpty)
+                    Positioned(
+                      top: 13,
+                      left: isArabic ? null : 13,
+                      right: isArabic ? 13 : null,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
                         ),
-                      ),
-
-                      const SizedBox(height: 16),
-
-                      if (category.isNotEmpty)
-                        _detailRow(
-                          Icons.category_outlined,
-                          category,
+                        decoration: BoxDecoration(
+                          color: Colors.white.withAlpha(240),
+                          borderRadius: BorderRadius.circular(25),
                         ),
-
-                      if (city.isNotEmpty)
-                        _detailRow(
-                          Icons.location_on_outlined,
-                          city,
-                        ),
-
-                      _detailRow(
-                        Icons.business_outlined,
-                        associationName,
-                      ),
-
-                      _detailRow(
-                        Icons.calendar_today_outlined,
-                        '${tr('Début', 'Start', 'البداية')} : ${_formatDate(activity!['date_debut'])}',
-                      ),
-
-                      _detailRow(
-                        Icons.event_outlined,
-                        '${tr('Fin', 'End', 'النهاية')} : ${_formatDate(activity!['date_fin'])}',
-                      ),
-
-                      _detailRow(
-                        Icons.access_time,
-                        '${tr('Date limite', 'Deadline', 'آخر أجل')} : ${_formatDate(activity!['date_limite'])}',
-                      ),
-
-                      _detailRow(
-                        Icons.people_outline,
-                        tr(
-                          '$remaining places restantes',
-                          '$remaining places remaining',
-                          '$remaining أماكن متبقية',
-                        ),
-                      ),
-
-                      const SizedBox(height: 22),
-
-                      Text(
-                        tr('Description', 'Description', 'الوصف'),
-                        style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.darkGreen,
-                        ),
-                      ),
-
-                      const SizedBox(height: 10),
-
-                      Text(
-                        activity!['description']?.toString() ??
-                            tr(
-                              'Aucune description disponible.',
-                              'No description available.',
-                              'لا يوجد وصف متاح.',
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              _categoryIcon(category),
+                              size: 15,
+                              color: _green,
                             ),
-                        style: const TextStyle(
-                          fontSize: 15,
-                          height: 1.6,
-                          color: AppColors.secondaryText,
+                            const SizedBox(width: 6),
+                            Text(
+                              category,
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                                color: _textDark,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-
-                      const SizedBox(height: 20),
-
-                      if ((activity!['adresse'] ?? '')
-                          .toString()
-                          .isNotEmpty) ...[
-                        Text(
-                          tr('Adresse', 'Address', 'العنوان'),
-                          style: const TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.darkGreen,
+                    ),
+                ],
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 15, 16, 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 17,
+                        height: 1.35,
+                        fontWeight: FontWeight.bold,
+                        color: _textDark,
+                      ),
+                    ),
+                    const SizedBox(height: 13),
+                    if (city.isNotEmpty)
+                      _infoRow(Icons.location_on_outlined, city),
+                    _infoRow(Icons.calendar_today_outlined, date),
+                    _infoRow(
+                      Icons.people_outline_rounded,
+                      tr(
+                        '$places places',
+                        '$places places',
+                        '$places أماكن',
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Container(
+                      height: 1,
+                      color: const Color(0xFFF0F2EF),
+                    ),
+                    const SizedBox(height: 13),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            tr(
+                              'Découvrir cette activité',
+                              'Discover this activity',
+                              'اكتشف هذا النشاط',
+                            ),
+                            style: const TextStyle(
+                              color: _green,
+                              fontSize: 13,
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
                         ),
-                        const SizedBox(height: 8),
-                        _detailRow(
-                          Icons.location_on_outlined,
-                          activity!['adresse'].toString(),
+                        Container(
+                          padding: const EdgeInsets.all(7),
+                          decoration: const BoxDecoration(
+                            color: _greenLight,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            isArabic
+                                ? Icons.arrow_back_rounded
+                                : Icons.arrow_forward_rounded,
+                            color: _green,
+                            size: 18,
+                          ),
                         ),
                       ],
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
-          ),
-        ),
-
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            boxShadow: [
-              BoxShadow(
-                color: Color(0x11000000),
-                blurRadius: 10,
-                offset: Offset(0, -3),
               ),
             ],
           ),
-          child: SizedBox(
-            width: double.infinity,
-            child: ElevatedButton(
-              onPressed:
-              (isApplying || placesFull) ? null : applyForActivity,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                foregroundColor: Colors.white,
-                disabledBackgroundColor: Colors.grey.shade400,
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(13),
-                ),
-              ),
-              child: isApplying
-                  ? const SizedBox(
-                height: 22,
-                width: 22,
-                child: CircularProgressIndicator(
-                  color: Colors.white,
-                  strokeWidth: 2,
-                ),
-              )
-                  : Text(
-                placesFull
-                    ? tr('Complet', 'Full', 'مكتمل')
-                    : tr('Postuler', 'Apply', 'تقدم بطلب'),
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-          ),
         ),
-      ],
+      ),
     );
   }
 
-  Widget _detailRow(IconData icon, String text) {
+  Widget _infoRow(IconData icon, String text) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.only(bottom: 9),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(
-            icon,
-            color: AppColors.primary,
-            size: 20,
-          ),
-          const SizedBox(width: 10),
+          Icon(icon, size: 17, color: _green),
+          const SizedBox(width: 9),
           Expanded(
             child: Text(
               text,
               style: const TextStyle(
-                fontSize: 14,
-                color: AppColors.secondaryText,
+                color: _textGrey,
+                fontSize: 12,
               ),
             ),
           ),

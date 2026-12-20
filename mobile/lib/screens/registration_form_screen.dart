@@ -20,6 +20,11 @@ class RegistrationFormScreen extends StatefulWidget {
 }
 
 class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
+  static const Color green = Color(0xFF087B50);
+  static const Color darkGreen = Color(0xFF07563C);
+  static const Color paleGreen = Color(0xFFEAF5EF);
+  static const Color orange = Color(0xFFE58A36);
+
   final formKey = GlobalKey<FormState>();
 
   final nameController = TextEditingController();
@@ -28,7 +33,6 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
   final representativeLastNameController = TextEditingController();
   final emailController = TextEditingController();
   final phoneController = TextEditingController();
-  final cityController = TextEditingController();
   final addressController = TextEditingController();
   final passwordController = TextEditingController();
   final confirmPasswordController = TextEditingController();
@@ -44,9 +48,7 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
   String? citiesError;
 
   bool get isArabic => widget.selectedLanguage == 'العربية';
-
   bool get isAssociation => widget.selectedRole == 'association';
-
   String get currentFont => isArabic ? 'Cairo' : 'Inter';
 
   String get apiLanguage {
@@ -74,10 +76,7 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
   @override
   void initState() {
     super.initState();
-
-    if (isAssociation) {
-      loadCities();
-    }
+    loadCities();
   }
 
   @override
@@ -88,7 +87,6 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
     representativeLastNameController.dispose();
     emailController.dispose();
     phoneController.dispose();
-    cityController.dispose();
     addressController.dispose();
     passwordController.dispose();
     confirmPasswordController.dispose();
@@ -97,6 +95,8 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
 
   // Load cities from Laravel API.
   Future<void> loadCities() async {
+    if (!mounted) return;
+
     setState(() {
       isLoadingCities = true;
       citiesError = null;
@@ -112,11 +112,13 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
         final cityList = data is Map ? data['cities'] : null;
 
         if (cityList is List) {
+          final loadedCities = cityList
+              .whereType<Map>()
+              .map((city) => Map<String, dynamic>.from(city))
+              .toList();
+
           setState(() {
-            cities = cityList
-                .whereType<Map>()
-                .map((city) => Map<String, dynamic>.from(city))
-                .toList();
+            cities = loadedCities;
             isLoadingCities = false;
 
             if (cities.isEmpty) {
@@ -125,6 +127,13 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
                 'No cities available.',
                 'لا توجد مدن متاحة.',
               );
+            } else if (selectedCityId != null &&
+                !cities.any(
+                  (city) =>
+                      int.tryParse(city['id'].toString()) ==
+                      selectedCityId,
+                )) {
+              selectedCityId = null;
             }
           });
         } else {
@@ -164,70 +173,66 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
 
   String getCityName(Map<String, dynamic> city) {
     if (isArabic) {
-      return city['nom_ar']?.toString() ??
-          city['nom_fr']?.toString() ??
-          '';
+      return city['nom_ar']?.toString().isNotEmpty == true
+          ? city['nom_ar'].toString()
+          : city['nom_fr']?.toString() ?? '';
     }
 
     if (widget.selectedLanguage == 'English') {
-      return city['nom_en']?.toString() ??
-          city['nom_fr']?.toString() ??
-          '';
+      return city['nom_en']?.toString().isNotEmpty == true
+          ? city['nom_en'].toString()
+          : city['nom_fr']?.toString() ?? '';
     }
 
     return city['nom_fr']?.toString() ?? '';
   }
 
-  // Reusable input decoration.
   InputDecoration inputDecoration(
-      String label,
-      IconData icon, {
-        Widget? suffixIcon,
-      }) {
+    String label,
+    IconData icon, {
+    Widget? suffixIcon,
+  }) {
     return InputDecoration(
-      labelText: label,
+      hintText: label,
+      hintStyle: const TextStyle(
+        color: Color(0xFF89918E),
+        fontSize: 13,
+      ),
       prefixIcon: Icon(
         icon,
-        color: AppColors.primary,
-        size: 21,
+        color: const Color(0xFF657486),
+        size: 20,
       ),
       suffixIcon: suffixIcon,
       filled: true,
-      fillColor: AppColors.surface,
+      fillColor: const Color(0xFFF7F9F8),
       contentPadding: const EdgeInsets.symmetric(
-        horizontal: 17,
-        vertical: 18,
+        horizontal: 18,
+        vertical: 16,
       ),
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(15),
-        borderSide: const BorderSide(color: AppColors.border),
+        borderRadius: BorderRadius.circular(28),
+        borderSide: BorderSide.none,
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(15),
-        borderSide: const BorderSide(color: AppColors.border),
+        borderRadius: BorderRadius.circular(28),
+        borderSide: const BorderSide(color: Color(0xFFE7ECE9)),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(15),
-        borderSide: const BorderSide(
-          color: AppColors.primary,
-          width: 1.5,
-        ),
+        borderRadius: BorderRadius.circular(28),
+        borderSide: const BorderSide(color: green, width: 1.4),
       ),
       errorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(15),
-        borderSide: const BorderSide(color: AppColors.error),
+        borderRadius: BorderRadius.circular(28),
+        borderSide: const BorderSide(color: Colors.redAccent),
       ),
       focusedErrorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(15),
-        borderSide: const BorderSide(
-          color: AppColors.error,
-          width: 1.5,
-        ),
+        borderRadius: BorderRadius.circular(28),
+        borderSide: const BorderSide(color: Colors.redAccent),
       ),
     );
   }
 
-  // Reusable form field.
   Widget buildField({
     required String label,
     required IconData icon,
@@ -240,7 +245,7 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
     String? Function(String?)? validator,
   }) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 19),
+      padding: const EdgeInsets.only(bottom: 15),
       child: TextFormField(
         controller: controller,
         keyboardType: keyboardType,
@@ -252,18 +257,19 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
           icon,
           suffixIcon: isPassword
               ? IconButton(
-            onPressed: togglePassword,
-            icon: Icon(
-              obscure
-                  ? Icons.visibility_outlined
-                  : Icons.visibility_off_outlined,
-              color: AppColors.secondaryText,
-            ),
-          )
+                  onPressed: togglePassword,
+                  icon: Icon(
+                    obscure
+                        ? Icons.visibility_off_outlined
+                        : Icons.visibility_outlined,
+                    color: const Color(0xFF657486),
+                    size: 20,
+                  ),
+                )
               : null,
         ),
         validator: validator ??
-                (value) {
+            (value) {
               if (value == null || value.trim().isEmpty) {
                 return translate(
                   'Ce champ est obligatoire.',
@@ -276,13 +282,11 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
       ),
     );
   }
-
-  // City dropdown for associations.
   Widget buildCityDropdown() {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 19),
+      padding: const EdgeInsets.only(bottom: 15),
       child: DropdownButtonFormField<int>(
-        value: selectedCityId,
+        initialValue: selectedCityId,
         isExpanded: true,
         decoration: inputDecoration(
           translate('Ville', 'City', 'المدينة'),
@@ -294,12 +298,13 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
             'Select your city',
             'اختر مدينتك',
           ),
+          style: const TextStyle(fontSize: 13),
         ),
         items: cities.map((city) {
-          final id = city['id'];
+          final id = int.tryParse(city['id'].toString());
 
           return DropdownMenuItem<int>(
-            value: id is int ? id : int.tryParse(id.toString()),
+            value: id,
             child: Text(
               getCityName(city),
               overflow: TextOverflow.ellipsis,
@@ -350,7 +355,7 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message),
-        backgroundColor: success ? AppColors.primary : AppColors.error,
+        backgroundColor: success ? green : AppColors.error,
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
@@ -363,9 +368,18 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
   Future<void> registerVolunteer() async {
     if (!formKey.currentState!.validate()) return;
 
-    setState(() {
-      isLoading = true;
-    });
+    if (selectedCityId == null) {
+      showMessage(
+        translate(
+          'Veuillez sélectionner une ville.',
+          'Please select a city.',
+          'يرجى اختيار المدينة.',
+        ),
+      );
+      return;
+    }
+
+    setState(() => isLoading = true);
 
     try {
       final result = await ApiService.post(
@@ -375,6 +389,7 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
           'prenom': prenomController.text.trim(),
           'email': emailController.text.trim(),
           'telephone': phoneController.text.trim(),
+          'city_id': selectedCityId,
           'password': passwordController.text,
           'password_confirmation': confirmPasswordController.text,
           'langue': apiLanguage,
@@ -406,11 +421,7 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
         ),
       );
     } finally {
-      if (mounted) {
-        setState(() {
-          isLoading = false;
-        });
-      }
+      if (mounted) setState(() => isLoading = false);
     }
   }
 
@@ -429,9 +440,7 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
       return;
     }
 
-    setState(() {
-      isLoading = true;
-    });
+    setState(() => isLoading = true);
 
     try {
       final result = await ApiService.post(
@@ -439,9 +448,9 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
         {
           'nom': nameController.text.trim(),
           'prenom_responsable':
-          representativeFirstNameController.text.trim(),
+              representativeFirstNameController.text.trim(),
           'nom_responsable':
-          representativeLastNameController.text.trim(),
+              representativeLastNameController.text.trim(),
           'email': emailController.text.trim(),
           'telephone': phoneController.text.trim(),
           'adresse': addressController.text.trim(),
@@ -476,35 +485,31 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
         ),
       );
     } finally {
-      if (mounted) {
-        setState(() {
-          isLoading = false;
-        });
-      }
+      if (mounted) setState(() => isLoading = false);
     }
   }
 
   Widget buildSectionTitle(String title, String subtitle) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 22),
+      padding: const EdgeInsets.only(bottom: 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             title,
             style: const TextStyle(
-              fontSize: 25,
-              fontWeight: FontWeight.w800,
-              color: AppColors.darkGreen,
+              fontSize: 23,
+              fontWeight: FontWeight.w900,
+              color: darkGreen,
             ),
           ),
-          const SizedBox(height: 9),
+          const SizedBox(height: 7),
           Text(
             subtitle,
             style: const TextStyle(
-              fontSize: 14,
+              fontSize: 13,
               height: 1.5,
-              color: AppColors.secondaryText,
+              color: Color(0xFF78827D),
             ),
           ),
         ],
@@ -519,16 +524,16 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
   }) {
     return Container(
       width: double.infinity,
-      margin: const EdgeInsets.only(bottom: 20),
-      padding: const EdgeInsets.all(19),
+      margin: const EdgeInsets.only(bottom: 17),
+      padding: const EdgeInsets.all(17),
       decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.border),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(21),
+        border: Border.all(color: const Color(0xFFEDF0EE)),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.025),
-            blurRadius: 12,
+            color: Colors.black.withValues(alpha: 0.035),
+            blurRadius: 14,
             offset: const Offset(0, 4),
           ),
         ],
@@ -539,96 +544,137 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
           Row(
             children: [
               Container(
-                height: 37,
-                width: 37,
+                height: 38,
+                width: 38,
                 decoration: BoxDecoration(
-                  color: AppColors.primaryLight,
-                  borderRadius: BorderRadius.circular(11),
+                  color: paleGreen,
+                  borderRadius: BorderRadius.circular(12),
                 ),
-                child: Icon(
-                  icon,
-                  color: AppColors.primary,
-                  size: 20,
-                ),
+                child: Icon(icon, color: green, size: 20),
               ),
               const SizedBox(width: 11),
               Expanded(
                 child: Text(
                   title,
                   style: const TextStyle(
-                    fontSize: 15,
+                    fontSize: 14,
                     fontWeight: FontWeight.w800,
-                    color: AppColors.darkGreen,
+                    color: darkGreen,
                   ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 18),
           child,
         ],
       ),
     );
   }
 
+  Widget buildCitySectionContent() {
+    if (isLoadingCities) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 20),
+        child: Center(
+          child: CircularProgressIndicator(color: green),
+        ),
+      );
+    }
+
+    if (citiesError != null) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFFF1EF),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              citiesError!,
+              style: const TextStyle(
+                color: AppColors.error,
+                fontSize: 13,
+              ),
+            ),
+            TextButton.icon(
+              onPressed: loadCities,
+              icon: const Icon(Icons.refresh_rounded),
+              label: Text(
+                translate('Réessayer', 'Retry', 'إعادة المحاولة'),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return buildCityDropdown();
+  }
+
   Widget buildSubmitButton() {
     final disabled = isLoading ||
-        (isAssociation && (isLoadingCities || citiesError != null));
+        isLoadingCities ||
+        citiesError != null ||
+        cities.isEmpty;
 
     return SizedBox(
       width: double.infinity,
-      height: 56,
+      height: 53,
       child: ElevatedButton(
         onPressed: disabled
             ? null
             : () {
-          if (isAssociation) {
-            registerAssociation();
-          } else {
-            registerVolunteer();
-          }
-        },
+                if (isAssociation) {
+                  registerAssociation();
+                } else {
+                  registerVolunteer();
+                }
+              },
         style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.primary,
+          backgroundColor: green,
           disabledBackgroundColor: AppColors.disabled,
           foregroundColor: Colors.white,
-          elevation: 2,
+          elevation: 3,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(30),
           ),
         ),
         child: isLoading
             ? const SizedBox(
-          height: 23,
-          width: 23,
-          child: CircularProgressIndicator(
-            color: Colors.white,
-            strokeWidth: 2.3,
-          ),
-        )
+                height: 22,
+                width: 22,
+                child: CircularProgressIndicator(
+                  color: Colors.white,
+                  strokeWidth: 2.2,
+                ),
+              )
             : Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(
-              translate(
-                'Créer mon compte',
-                'Create my account',
-                'إنشاء حسابي',
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    translate(
+                      'Créer mon compte',
+                      'Create my account',
+                      'إنشاء حسابي',
+                    ),
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(width: 9),
+                  Icon(
+                    isArabic
+                        ? Icons.arrow_back_rounded
+                        : Icons.arrow_forward_rounded,
+                    size: 20,
+                  ),
+                ],
               ),
-              style: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(width: 10),
-            Icon(
-              isArabic
-                  ? Icons.arrow_back_rounded
-                  : Icons.arrow_forward_rounded,
-              size: 20,
-            ),
-          ],
-        ),
       ),
     );
   }
@@ -640,427 +686,465 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
         : translate('Bénévole', 'Volunteer', 'متطوع');
 
     final textTheme = Theme.of(context).textTheme.apply(
-      fontFamily: currentFont,
-    );
+          fontFamily: currentFont,
+        );
 
     return Theme(
       data: Theme.of(context).copyWith(
         textTheme: textTheme,
         primaryTextTheme: Theme.of(context).primaryTextTheme.apply(
-          fontFamily: currentFont,
-        ),
+              fontFamily: currentFont,
+            ),
       ),
       child: Directionality(
         textDirection: isArabic ? TextDirection.rtl : TextDirection.ltr,
         child: Scaffold(
-          backgroundColor: AppColors.background,
+          backgroundColor: const Color(0xFFFCFDFC),
           appBar: AppBar(
-          foregroundColor: Colors.white,
-            backgroundColor: AppColors.primary,
+            backgroundColor: Colors.white,
+            surfaceTintColor: Colors.transparent,
             elevation: 0,
             scrolledUnderElevation: 0,
             leading: IconButton(
               onPressed: () => Navigator.pop(context),
               icon: const Icon(
                 Icons.arrow_back_ios_new_rounded,
-                color: Colors.white,
-                size: 21,
+                color: darkGreen,
+                size: 19,
               ),
             ),
             title: Text(
               translate(
-                'Créer un compte',
-                'Create an account',
+                'Inscription',
+                'Registration',
                 'إنشاء حساب',
               ),
               style: const TextStyle(
-                color: Colors.white,
-                fontSize: 17,
-                fontWeight: FontWeight.w700,
+                color: darkGreen,
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
               ),
             ),
             centerTitle: true,
           ),
-          body: SafeArea(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(22, 15, 22, 30),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 520),
-                  child: Form(
-                    key: formKey,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        // Role header.
-                        Center(
-                          child: Container(
-                            height: 75,
-                            width: 75,
-                            decoration: BoxDecoration(
-                              color: AppColors.primaryLight,
-                              borderRadius: BorderRadius.circular(23),
-                            ),
-                            child: Icon(
-                              isAssociation
-                                  ? Icons.groups_rounded
-                                  : Icons.volunteer_activism_rounded,
-                              color: AppColors.primary,
-                              size: 38,
-                            ),
-                          ),
-                        ),
+          body: Stack(
+            children: [
+              SafeArea(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(21, 12, 21, 35),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 520),
+                      child: Form(
+                        key: formKey,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            const SizedBox(height: 5),
 
-                        const SizedBox(height: 22),
-
-                        buildSectionTitle(
-                          translate(
-                            'Inscription $roleTitle',
-                            '$roleTitle registration',
-                            'التسجيل $roleTitle',
-                          ),
-                          translate(
-                            'Remplissez les informations ci-dessous pour créer votre compte.',
-                            'Fill in the information below to create your account.',
-                            'يرجى إدخال المعلومات التالية لإنشاء حسابك.',
-                          ),
-                        ),
-
-                        // Personal / association information.
-                        buildFormSection(
-                          title: translate(
-                            'Informations personnelles',
-                            'Personal information',
-                            'المعلومات الشخصية',
-                          ),
-                          icon: Icons.person_outline_rounded,
-                          child: Column(
-                            children: [
-                              if (isAssociation) ...[
-                                buildField(
-                                  label: translate(
-                                    'Nom de l’association',
-                                    'Association name',
-                                    'اسم الجمعية',
-                                  ),
-                                  icon: Icons.groups_outlined,
-                                  controller: nameController,
-                                ),
-                                buildField(
-                                  label: translate(
-                                    'Prénom du responsable',
-                                    'Representative first name',
-                                    'الاسم الشخصي للمسؤول',
-                                  ),
-                                  icon: Icons.person_outline,
-                                  controller:
-                                  representativeFirstNameController,
-                                ),
-                                buildField(
-                                  label: translate(
-                                    'Nom du responsable',
-                                    'Representative last name',
-                                    'النسب للمسؤول',
-                                  ),
-                                  icon: Icons.person_outline,
-                                  controller:
-                                  representativeLastNameController,
-                                ),
-                              ] else ...[
-                                buildField(
-                                  label: translate(
-                                    'Nom',
-                                    'Last name',
-                                    'النسب',
-                                  ),
-                                  icon: Icons.person_outline,
-                                  controller: nameController,
-                                ),
-                                buildField(
-                                  label: translate(
-                                    'Prénom',
-                                    'First name',
-                                    'الاسم الشخصي',
-                                  ),
-                                  icon: Icons.person_outline,
-                                  controller: prenomController,
-                                ),
-                              ],
-                              buildField(
-                                label: translate(
-                                  'Adresse e-mail',
-                                  'Email address',
-                                  'البريد الإلكتروني',
-                                ),
-                                icon: Icons.email_outlined,
-                                controller: emailController,
-                                keyboardType: TextInputType.emailAddress,
-                                validator: (value) {
-                                  if (value == null ||
-                                      value.trim().isEmpty) {
-                                    return translate(
-                                      'Veuillez saisir votre e-mail.',
-                                      'Please enter your email.',
-                                      'يرجى إدخال البريد الإلكتروني.',
-                                    );
-                                  }
-
-                                  if (!RegExp(
-                                    r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
-                                  ).hasMatch(value.trim())) {
-                                    return translate(
-                                      'Adresse e-mail invalide.',
-                                      'Invalid email address.',
-                                      'البريد الإلكتروني غير صالح.',
-                                    );
-                                  }
-
-                                  return null;
-                                },
-                              ),
-                              buildField(
-                                label: translate(
-                                  'Téléphone (facultatif)',
-                                  'Phone (optional)',
-                                  'رقم الهاتف (اختياري)',
-                                ),
-                                icon: Icons.phone_outlined,
-                                controller: phoneController,
-                                keyboardType: TextInputType.phone,
-                                validator: (_) => null,
-                              ),
-                            ],
-                          ),
-                        ),
-
-                        // Location information.
-                        buildFormSection(
-                          title: translate(
-                            'Localisation',
-                            'Location',
-                            'الموقع',
-                          ),
-                          icon: Icons.location_on_outlined,
-                          child: Column(
-                            children: [
-                              if (isAssociation) ...[
-                                if (isLoadingCities)
-                                  const Padding(
-                                    padding: EdgeInsets.symmetric(
-                                      vertical: 20,
-                                    ),
-                                    child: Center(
-                                      child: CircularProgressIndicator(
-                                        color: AppColors.primary,
-                                      ),
-                                    ),
-                                  )
-                                else if (citiesError != null)
-                                  Container(
-                                    width: double.infinity,
-                                    padding: const EdgeInsets.all(14),
-                                    decoration: BoxDecoration(
-                                      color: AppColors.errorLight,
-                                      borderRadius: BorderRadius.circular(13),
-                                    ),
-                                    child: Column(
-                                      crossAxisAlignment:
-                                      CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          citiesError!,
-                                          style: const TextStyle(
-                                            color: AppColors.error,
-                                            fontSize: 13,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 8),
-                                        TextButton.icon(
-                                          onPressed: loadCities,
-                                          icon: const Icon(
-                                            Icons.refresh_rounded,
-                                          ),
-                                          label: Text(
-                                            translate(
-                                              'Réessayer',
-                                              'Retry',
-                                              'إعادة المحاولة',
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  )
-                                else
-                                  buildCityDropdown(),
-
-                                buildField(
-                                  label: translate(
-                                    'Adresse de l’association',
-                                    'Association address',
-                                    'عنوان الجمعية',
-                                  ),
-                                  icon: Icons.location_on_outlined,
-                                  controller: addressController,
-                                ),
-                              ] else
-                                buildField(
-                                  label: translate(
-                                    'Ville',
-                                    'City',
-                                    'المدينة',
-                                  ),
-                                  icon: Icons.location_city_outlined,
-                                  controller: cityController,
-                                ),
-                            ],
-                          ),
-                        ),
-
-                        // Password information.
-                        buildFormSection(
-                          title: translate(
-                            'Sécurité du compte',
-                            'Account security',
-                            'أمان الحساب',
-                          ),
-                          icon: Icons.lock_outline_rounded,
-                          child: Column(
-                            children: [
-                              buildField(
-                                label: translate(
-                                  'Mot de passe',
-                                  'Password',
-                                  'كلمة المرور',
-                                ),
-                                icon: Icons.lock_outline,
-                                controller: passwordController,
-                                isPassword: true,
-                                obscure: obscurePassword,
-                                togglePassword: () {
-                                  setState(() {
-                                    obscurePassword = !obscurePassword;
-                                  });
-                                },
-                                validator: (value) {
-                                  if (value == null || value.isEmpty) {
-                                    return translate(
-                                      'Veuillez saisir un mot de passe.',
-                                      'Please enter a password.',
-                                      'يرجى إدخال كلمة المرور.',
-                                    );
-                                  }
-
-                                  if (value.length < 8) {
-                                    return translate(
-                                      '8 caractères minimum.',
-                                      'At least 8 characters.',
-                                      'يجب أن تتكون من 8 أحرف على الأقل.',
-                                    );
-                                  }
-
-                                  return null;
-                                },
-                              ),
-                              buildField(
-                                label: translate(
-                                  'Confirmer le mot de passe',
-                                  'Confirm password',
-                                  'تأكيد كلمة المرور',
-                                ),
-                                icon: Icons.lock_outline,
-                                controller: confirmPasswordController,
-                                isPassword: true,
-                                obscure: obscureConfirmPassword,
-                                togglePassword: () {
-                                  setState(() {
-                                    obscureConfirmPassword =
-                                    !obscureConfirmPassword;
-                                  });
-                                },
-                                validator: (value) {
-                                  if (value == null || value.isEmpty) {
-                                    return translate(
-                                      'Veuillez confirmer le mot de passe.',
-                                      'Please confirm your password.',
-                                      'يرجى تأكيد كلمة المرور.',
-                                    );
-                                  }
-
-                                  if (value != passwordController.text) {
-                                    return translate(
-                                      'Les mots de passe ne correspondent pas.',
-                                      'Passwords do not match.',
-                                      'كلمتا المرور غير متطابقتين.',
-                                    );
-                                  }
-
-                                  return null;
-                                },
-                              ),
-                              Container(
-                                width: double.infinity,
-                                padding: const EdgeInsets.all(13),
+                            // Logo
+                            Center(
+                              child: Container(
+                                width: 70,
+                                height: 70,
                                 decoration: BoxDecoration(
-                                  color: AppColors.primaryLight,
-                                  borderRadius: BorderRadius.circular(12),
+                                  color: Colors.white,
+                                  shape: BoxShape.circle,
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: green.withValues(alpha: 0.10),
+                                      blurRadius: 17,
+                                      spreadRadius: 2,
+                                    ),
+                                  ],
+                                ),
+                                child: const Icon(
+                                  Icons.volunteer_activism_rounded,
+                                  color: green,
+                                  size: 48,
+                                ),
+                              ),
+                            ),
+
+                            const SizedBox(height: 5),
+
+                            const Text(
+                              'MOTATWI3',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                color: green,
+                                fontSize: 25,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: 0.7,
+                              ),
+                            ),
+
+                            const SizedBox(height: 23),
+
+                            // Role indicator
+                            Center(
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 15,
+                                  vertical: 8,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: isAssociation
+                                      ? const Color(0xFFFFF1E5)
+                                      : paleGreen,
+                                  borderRadius: BorderRadius.circular(25),
                                 ),
                                 child: Row(
-                                  crossAxisAlignment:
-                                  CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    const Icon(
-                                      Icons.info_outline_rounded,
-                                      size: 18,
-                                      color: AppColors.primary,
+                                    Icon(
+                                      isAssociation
+                                          ? Icons.groups_rounded
+                                          : Icons.volunteer_activism_rounded,
+                                      size: 17,
+                                      color: isAssociation ? orange : green,
                                     ),
-                                    const SizedBox(width: 9),
-                                    Expanded(
-                                      child: Text(
-                                        translate(
-                                          'Votre mot de passe doit contenir au moins 8 caractères.',
-                                          'Your password must contain at least 8 characters.',
-                                          'يجب أن تتكون كلمة المرور من 8 أحرف على الأقل.',
-                                        ),
-                                        style: const TextStyle(
-                                          color: AppColors.darkGreen,
-                                          fontSize: 12,
-                                          height: 1.5,
-                                        ),
+                                    const SizedBox(width: 7),
+                                    Text(
+                                      roleTitle,
+                                      style: TextStyle(
+                                        color: isAssociation
+                                            ? const Color(0xFFB96822)
+                                            : darkGreen,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w800,
                                       ),
                                     ),
                                   ],
                                 ),
                               ),
-                            ],
-                          ),
+                            ),
+
+                            const SizedBox(height: 20),
+
+                            buildSectionTitle(
+                              translate(
+                                'Créer votre compte',
+                                'Create your account',
+                                'أنشئ حسابك',
+                              ),
+                              translate(
+                                'Remplissez les informations ci-dessous pour rejoindre la communauté MOTATWI3.',
+                                'Fill in the information below to join the MOTATWI3 community.',
+                                'أدخل المعلومات التالية للانضمام إلى مجتمع MOTATWI3.',
+                              ),
+                            ),
+
+                            // Personal information
+                            buildFormSection(
+                              title: translate(
+                                'Informations personnelles',
+                                'Personal information',
+                                'المعلومات الشخصية',
+                              ),
+                              icon: Icons.person_outline_rounded,
+                              child: Column(
+                                children: [
+                                  if (isAssociation) ...[
+                                    buildField(
+                                      label: translate(
+                                        'Nom de l’association',
+                                        'Association name',
+                                        'اسم الجمعية',
+                                      ),
+                                      icon: Icons.groups_outlined,
+                                      controller: nameController,
+                                    ),
+                                    buildField(
+                                      label: translate(
+                                        'Prénom du responsable',
+                                        'Representative first name',
+                                        'الاسم الشخصي للمسؤول',
+                                      ),
+                                      icon: Icons.person_outline,
+                                      controller:
+                                          representativeFirstNameController,
+                                    ),
+                                    buildField(
+                                      label: translate(
+                                        'Nom du responsable',
+                                        'Representative last name',
+                                        'النسب للمسؤول',
+                                      ),
+                                      icon: Icons.person_outline,
+                                      controller:
+                                          representativeLastNameController,
+                                    ),
+                                  ] else ...[
+                                    buildField(
+                                      label: translate(
+                                        'Nom',
+                                        'Last name',
+                                        'النسب',
+                                      ),
+                                      icon: Icons.person_outline,
+                                      controller: nameController,
+                                    ),
+                                    buildField(
+                                      label: translate(
+                                        'Prénom',
+                                        'First name',
+                                        'الاسم الشخصي',
+                                      ),
+                                      icon: Icons.person_outline,
+                                      controller: prenomController,
+                                    ),
+                                  ],
+                                  buildField(
+                                    label: translate(
+                                      'Adresse e-mail',
+                                      'Email address',
+                                      'البريد الإلكتروني',
+                                    ),
+                                    icon: Icons.mail_outline_rounded,
+                                    controller: emailController,
+                                    keyboardType: TextInputType.emailAddress,
+                                    validator: (value) {
+                                      if (value == null ||
+                                          value.trim().isEmpty) {
+                                        return translate(
+                                          'Veuillez saisir votre e-mail.',
+                                          'Please enter your email.',
+                                          'يرجى إدخال البريد الإلكتروني.',
+                                        );
+                                      }
+
+                                      if (!RegExp(
+                                        r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
+                                      ).hasMatch(value.trim())) {
+                                        return translate(
+                                          'Adresse e-mail invalide.',
+                                          'Invalid email address.',
+                                          'البريد الإلكتروني غير صالح.',
+                                        );
+                                      }
+
+                                      return null;
+                                    },
+                                  ),
+                                  buildField(
+                                    label: translate(
+                                      'Téléphone (facultatif)',
+                                      'Phone (optional)',
+                                      'رقم الهاتف (اختياري)',
+                                    ),
+                                    icon: Icons.phone_outlined,
+                                    controller: phoneController,
+                                    keyboardType: TextInputType.phone,
+                                    validator: (_) => null,
+                                  ),
+                                ],
+                              ),
+                            ),
+
+                            // Location
+                            buildFormSection(
+                              title: translate(
+                                'Localisation',
+                                'Location',
+                                'الموقع',
+                              ),
+                              icon: Icons.location_on_outlined,
+                              child: Column(
+                                children: [
+                                  buildCitySectionContent(),
+                                  if (isAssociation)
+                                    buildField(
+                                      label: translate(
+                                        'Adresse de l’association',
+                                        'Association address',
+                                        'عنوان الجمعية',
+                                      ),
+                                      icon: Icons.location_on_outlined,
+                                      controller: addressController,
+                                    ),
+                                ],
+                              ),
+                            ),
+
+                            // Security
+                            buildFormSection(
+                              title: translate(
+                                'Sécurité du compte',
+                                'Account security',
+                                'أمان الحساب',
+                              ),
+                              icon: Icons.lock_outline_rounded,
+                              child: Column(
+                                children: [
+                                  buildField(
+                                    label: translate(
+                                      'Mot de passe',
+                                      'Password',
+                                      'كلمة المرور',
+                                    ),
+                                    icon: Icons.lock_outline_rounded,
+                                    controller: passwordController,
+                                    isPassword: true,
+                                    obscure: obscurePassword,
+                                    togglePassword: () {
+                                      setState(() {
+                                        obscurePassword = !obscurePassword;
+                                      });
+                                    },
+                                    validator: (value) {
+                                      if (value == null || value.isEmpty) {
+                                        return translate(
+                                          'Veuillez saisir un mot de passe.',
+                                          'Please enter a password.',
+                                          'يرجى إدخال كلمة المرور.',
+                                        );
+                                      }
+
+                                      if (value.length < 8) {
+                                        return translate(
+                                          '8 caractères minimum.',
+                                          'At least 8 characters.',
+                                          'يجب أن تتكون من 8 أحرف على الأقل.',
+                                        );
+                                      }
+
+                                      return null;
+                                    },
+                                  ),
+                                  buildField(
+                                    label: translate(
+                                      'Confirmer le mot de passe',
+                                      'Confirm password',
+                                      'تأكيد كلمة المرور',
+                                    ),
+                                    icon: Icons.lock_outline_rounded,
+                                    controller: confirmPasswordController,
+                                    isPassword: true,
+                                    obscure: obscureConfirmPassword,
+                                    togglePassword: () {
+                                      setState(() {
+                                        obscureConfirmPassword =
+                                            !obscureConfirmPassword;
+                                      });
+                                    },
+                                    validator: (value) {
+                                      if (value == null || value.isEmpty) {
+                                        return translate(
+                                          'Veuillez confirmer le mot de passe.',
+                                          'Please confirm your password.',
+                                          'يرجى تأكيد كلمة المرور.',
+                                        );
+                                      }
+
+                                      if (value != passwordController.text) {
+                                        return translate(
+                                          'Les mots de passe ne correspondent pas.',
+                                          'Passwords do not match.',
+                                          'كلمتا المرور غير متطابقتين.',
+                                        );
+                                      }
+
+                                      return null;
+                                    },
+                                  ),
+
+                                  // Password hint
+                                  Container(
+                                    width: double.infinity,
+                                    padding: const EdgeInsets.all(12),
+                                    decoration: BoxDecoration(
+                                      color: paleGreen,
+                                      borderRadius: BorderRadius.circular(13),
+                                    ),
+                                    child: Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        const Icon(
+                                          Icons.info_outline_rounded,
+                                          size: 18,
+                                          color: green,
+                                        ),
+                                        const SizedBox(width: 9),
+                                        Expanded(
+                                          child: Text(
+                                            translate(
+                                              'Votre mot de passe doit contenir au moins 8 caractères.',
+                                              'Your password must contain at least 8 characters.',
+                                              'يجب أن تتكون كلمة المرور من 8 أحرف على الأقل.',
+                                            ),
+                                            style: const TextStyle(
+                                              color: darkGreen,
+                                              fontSize: 11,
+                                              height: 1.5,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+
+                            const SizedBox(height: 4),
+
+                            buildSubmitButton(),
+
+                            const SizedBox(height: 17),
+
+                            Text(
+                              translate(
+                                'En créant votre compte, vous rejoignez la communauté MOTATWI3.',
+                                'By creating your account, you join the MOTATWI3 community.',
+                                'بإنشاء حسابك، تنضم إلى مجتمع MOTATWI3.',
+                              ),
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                color: Color(0xFF7C8580),
+                                fontSize: 11,
+                                height: 1.5,
+                              ),
+                            ),
+                          ],
                         ),
-
-                        const SizedBox(height: 5),
-
-                        buildSubmitButton(),
-
-                        const SizedBox(height: 18),
-
-                        Text(
-                          translate(
-                            'En créant votre compte, vous rejoignez la communauté MOTATWI3.',
-                            'By creating your account, you join the MOTATWI3 community.',
-                            'بإنشاء حسابك، تنضم إلى مجتمع MOTATWI3.',
-                          ),
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            color: AppColors.secondaryText,
-                            fontSize: 12,
-                            height: 1.5,
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
+
+              // Decorative leaves
+              Positioned(
+                bottom: -25,
+                left: -20,
+                child: IgnorePointer(
+                  child: Transform.rotate(
+                    angle: -0.5,
+                    child: Icon(
+                      Icons.eco_rounded,
+                      size: 105,
+                      color: green.withValues(alpha: 0.08),
+                    ),
+                  ),
+                ),
+              ),
+              Positioned(
+                bottom: -25,
+                right: -20,
+                child: IgnorePointer(
+                  child: Transform.rotate(
+                    angle: 0.5,
+                    child: Icon(
+                      Icons.eco_rounded,
+                      size: 115,
+                      color: green.withValues(alpha: 0.11),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),

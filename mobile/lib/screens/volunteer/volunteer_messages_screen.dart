@@ -2,7 +2,61 @@
 import 'package:flutter/material.dart';
 
 import '../../services/api_service.dart';
-import '../../theme/app_colors.dart';
+
+const Color _profileGreen = Color(0xFF237A57);
+const Color _darkGreen = Color(0xFF18563D);
+const Color _lightGreen = Color(0xFFE8F4EC);
+const Color _pageBackground = Color(0xFFF7F8F4);
+const Color _greyText = Color(0xFF6B7280);
+
+String _tr(String language, String fr, String en, String ar) {
+  if (language == 'English') return en;
+  if (language == 'العربية') return ar;
+  return fr;
+}
+
+bool _isArabic(String language) => language == 'العربية';
+
+Map<String, dynamic> _asMap(dynamic value) {
+  if (value is Map<String, dynamic>) return value;
+  if (value is Map) return Map<String, dynamic>.from(value);
+  return {};
+}
+
+List<dynamic> _extractList(dynamic response, String key) {
+  if (response is List) return response;
+
+  final map = _asMap(response);
+  final data = map['data'];
+
+  if (data is List) return data;
+
+  final dataMap = _asMap(data);
+  if (dataMap[key] is List) return dataMap[key];
+
+  if (map[key] is List) return map[key];
+
+  return [];
+}
+
+String _formatDate(dynamic value) {
+  if (value == null || value.toString().isEmpty) return '';
+
+  try {
+    final date = DateTime.parse(value.toString()).toLocal();
+    final now = DateTime.now();
+
+    if (date.year == now.year &&
+        date.month == now.month &&
+        date.day == now.day) {
+      return '${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
+    }
+
+    return '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}';
+  } catch (_) {
+    return '';
+  }
+}
 
 class VolunteerMessagesScreen extends StatefulWidget {
   final String selectedLanguage;
@@ -17,21 +71,12 @@ class VolunteerMessagesScreen extends StatefulWidget {
       _VolunteerMessagesScreenState();
 }
 
-class _VolunteerMessagesScreenState
-    extends State<VolunteerMessagesScreen> {
+class _VolunteerMessagesScreenState extends State<VolunteerMessagesScreen> {
+  List<dynamic> conversations = [];
   bool isLoading = true;
   String? errorMessage;
 
-  List<dynamic> conversations = [];
-
-  bool get isArabic => widget.selectedLanguage == 'العربية';
-  bool get isEnglish => widget.selectedLanguage == 'English';
-
-  String tr(String fr, String en, String ar) {
-    if (isArabic) return ar;
-    if (isEnglish) return en;
-    return fr;
-  }
+  bool get isArabic => _isArabic(widget.selectedLanguage);
 
   @override
   void initState() {
@@ -40,135 +85,109 @@ class _VolunteerMessagesScreenState
   }
 
   Future<void> loadConversations() async {
-    setState(() {
-      isLoading = true;
-      errorMessage = null;
-    });
+    if (mounted) {
+      setState(() {
+        isLoading = true;
+        errorMessage = null;
+      });
+    }
 
-    final response = await ApiService.get('conversations');
+    try {
+      final response = await ApiService.get('conversations');
+      final result = _extractList(response, 'conversations');
 
-    if (!mounted) return;
-
-    if (response['success'] == true) {
-      final data = response['data'];
-      List<dynamic> result = [];
-
-      if (data is Map && data['conversations'] is Map) {
-        final paginator = data['conversations'];
-
-        if (paginator['data'] is List) {
-          result = paginator['data'];
-        }
-      } else if (data is Map && data['conversations'] is List) {
-        result = data['conversations'];
-      }
+      if (!mounted) return;
 
       setState(() {
         conversations = result;
         isLoading = false;
       });
-    } else {
+    } catch (e) {
+      if (!mounted) return;
+
       setState(() {
-        errorMessage = response['message'] ??
-            tr(
-              'Impossible de charger les conversations.',
-              'Unable to load conversations.',
-              'تعذر تحميل المحادثات.',
-            );
         isLoading = false;
+        errorMessage = _tr(
+          widget.selectedLanguage,
+          'Impossible de charger les messages.',
+          'Unable to load messages.',
+          'تعذر تحميل الرسائل.',
+        );
       });
     }
   }
 
-  Map<String, dynamic> getOtherParticipant(dynamic conversation) {
-    if (conversation is! Map) return {};
+  Map<String, dynamic> _otherParticipant(dynamic conversation) {
+    final map = _asMap(conversation);
+    final users = map['users'];
 
-    final participants = conversation['participants'];
-
-    if (participants is! List) return {};
-
-    for (final participant in participants) {
-      if (participant is! Map) continue;
-
-      final user = participant['user'];
-
-      if (user is! Map) continue;
-
-      if (user['role'] != 'volunteer') {
-        return Map<String, dynamic>.from(user);
+    if (users is List) {
+      for (final user in users) {
+        final participant = _asMap(user);
+        if (participant['role']?.toString() != 'volunteer') {
+          return participant;
+        }
       }
+
+      if (users.isNotEmpty) return _asMap(users.first);
     }
 
-    if (participants.isNotEmpty && participants.first is Map) {
-      final firstUser = participants.first['user'];
-
-      if (firstUser is Map) {
-        return Map<String, dynamic>.from(firstUser);
-      }
-    }
-
-    return {};
+    return _asMap(map['other_user'] ?? map['participant']);
   }
 
-  String getFullName(Map<String, dynamic> user) {
-    final prenom = user['prenom']?.toString() ?? '';
-    final nom = user['nom']?.toString() ?? '';
-
-    final fullName = '$prenom $nom'.trim();
-
-    return fullName.isEmpty
-        ? tr('Utilisateur', 'User', 'مستخدم')
-        : fullName;
-  }
-
-  String getLastMessage(dynamic conversation) {
-    if (conversation is! Map) {
-      return tr('Aucun message', 'No messages', 'لا توجد رسائل');
-    }
-
-    final messages = conversation['messages'];
+  Map<String, dynamic> _lastMessage(dynamic conversation) {
+    final map = _asMap(conversation);
+    final messages = map['messages'];
 
     if (messages is List && messages.isNotEmpty) {
-      final lastMessage = messages.first;
-
-      if (lastMessage is Map) {
-        return lastMessage['contenu']?.toString() ??
-            tr('Aucun message', 'No messages', 'لا توجد رسائل');
-      }
+      return _asMap(messages.first);
     }
 
-    return tr('Aucun message', 'No messages', 'لا توجد رسائل');
+    return _asMap(map['last_message']);
   }
 
-  String formatDate(dynamic value) {
-    if (value == null) return '';
+  String _contactName(dynamic conversation) {
+    final user = _otherParticipant(conversation);
 
-    try {
-      final date = DateTime.parse(value.toString()).toLocal();
-
-      final day = date.day.toString().padLeft(2, '0');
-      final month = date.month.toString().padLeft(2, '0');
-
-      return '$day/$month/${date.year}';
-    } catch (_) {
-      return '';
-    }
+    return user['name']?.toString() ??
+        user['nom']?.toString() ??
+        _tr(widget.selectedLanguage, 'Association', 'Association', 'جمعية');
   }
 
-  Future<void> openConversation(
-      Map<String, dynamic> conversation,
-      Map<String, dynamic> user,
-      ) async {
-    final conversationId = conversation['id'];
+  String _contactInitial(dynamic conversation) {
+    final name = _contactName(conversation).trim();
+    return name.isNotEmpty ? name[0].toUpperCase() : 'A';
+  }
 
-    if (conversationId == null) return;
+  String _lastMessageText(dynamic conversation) {
+    final message = _lastMessage(conversation);
+    return message['contenu']?.toString() ??
+        _tr(
+          widget.selectedLanguage,
+          'Aucun message',
+          'No message',
+          'لا توجد رسالة',
+        );
+  }
+
+  int _unreadCount(dynamic conversation) {
+    final map = _asMap(conversation);
+    final value = map['unread_count'] ?? map['unread_messages_count'] ?? 0;
+    return int.tryParse(value.toString()) ?? 0;
+  }
+
+  Future<void> openConversation(dynamic conversation) async {
+    final map = _asMap(conversation);
+    final id = map['id'];
+
+    if (id == null) return;
 
     await Navigator.push(
       context,
       MaterialPageRoute(
         builder: (_) => VolunteerChatScreen(
-          conversationId: conversationId,
-          contactName: getFullName(user),
+          conversationId: id,
+          contactName: _contactName(conversation),
           selectedLanguage: widget.selectedLanguage,
         ),
       ),
@@ -179,97 +198,20 @@ class _VolunteerMessagesScreenState
     }
   }
 
-  Widget buildConversationCard(dynamic item) {
-    if (item is! Map) return const SizedBox.shrink();
-
-    final conversation = Map<String, dynamic>.from(item);
-    final user = getOtherParticipant(conversation);
-
-    final name = getFullName(user);
-    final lastMessage = getLastMessage(conversation);
-
-    final messages = conversation['messages'];
-    dynamic lastMessageDate;
-
-    if (messages is List && messages.isNotEmpty) {
-      final message = messages.first;
-      if (message is Map) {
-        lastMessageDate = message['created_at'];
-      }
-    }
-
-    return Card(
-      color: AppColors.card,
-      elevation: 1,
-      margin: const EdgeInsets.only(bottom: 12),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(15),
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(15),
-        onTap: () => openConversation(conversation, user),
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Row(
-            children: [
-              CircleAvatar(
-                radius: 25,
-                backgroundColor:
-                AppColors.primary.withValues(alpha: 0.12),
-                child: Text(
-                  name.isNotEmpty ? name[0].toUpperCase() : '?',
-                  style: const TextStyle(
-                    color: AppColors.primary,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 18,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 13),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      name,
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.darkGreen,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      lastMessage,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        color: AppColors.secondaryText,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Column(
-                children: [
-                  if (lastMessageDate != null)
-                    Text(
-                      formatDate(lastMessageDate),
-                      style: const TextStyle(
-                        fontSize: 10,
-                        color: AppColors.secondaryText,
-                      ),
-                    ),
-                  const SizedBox(height: 8),
-                  const Icon(
-                    Icons.arrow_forward_ios,
-                    size: 15,
-                    color: AppColors.secondaryText,
-                  ),
-                ],
-              ),
+  @override
+  Widget build(BuildContext context) {
+    return Directionality(
+      textDirection: isArabic ? TextDirection.rtl : TextDirection.ltr,
+      child: Scaffold(
+        backgroundColor: _pageBackground,
+        body: RefreshIndicator(
+          color: _profileGreen,
+          onRefresh: loadConversations,
+          child: CustomScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            slivers: [
+              SliverToBoxAdapter(child: _buildHeader()),
+              SliverToBoxAdapter(child: _buildContent()),
             ],
           ),
         ),
@@ -277,143 +219,427 @@ class _VolunteerMessagesScreenState
     );
   }
 
-  Widget buildEmptyState() {
-    return ListView(
-      physics: const AlwaysScrollableScrollPhysics(),
-      children: [
-        const SizedBox(height: 130),
-        const Icon(
-          Icons.chat_bubble_outline,
-          size: 65,
-          color: AppColors.secondaryText,
-        ),
-        const SizedBox(height: 18),
-        Center(
-          child: Text(
-            tr(
-              'Aucune conversation pour le moment.',
-              'No conversations yet.',
-              'لا توجد محادثات حاليا.',
-            ),
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 15,
-              color: AppColors.secondaryText,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
+  // HEADER UNIFIÉ
 
-  Widget buildErrorState() {
-    return ListView(
-      physics: const AlwaysScrollableScrollPhysics(),
-      children: [
-        const SizedBox(height: 130),
-        const Icon(
-          Icons.cloud_off,
-          size: 55,
-          color: AppColors.secondaryText,
-        ),
-        const SizedBox(height: 16),
-        Center(
-          child: Text(
-            errorMessage ??
-                tr(
-                  'Une erreur est survenue.',
-                  'An error occurred.',
-                  'حدث خطأ.',
-                ),
-            textAlign: TextAlign.center,
-          ),
-        ),
-        const SizedBox(height: 16),
-        Center(
-          child: ElevatedButton.icon(
-            onPressed: loadConversations,
-            icon: const Icon(Icons.refresh),
-            label: Text(
-              tr('Réessayer', 'Try again', 'إعادة المحاولة'),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
+  Widget _buildHeader() {
+    final safeTop = MediaQuery.of(context).padding.top;
 
-  @override
-  Widget build(BuildContext context) {
-    return Theme(
-      data: Theme.of(context).copyWith(
-        textTheme: Theme.of(context).textTheme.apply(
-          fontFamily: widget.selectedLanguage == 'العربية' ? 'Cairo' : 'Inter',
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.fromLTRB(
+        22,
+        safeTop + 16,
+        22,
+        27,
+      ),
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          colors: [
+            Color(0xFF237A57),
+            Color(0xFF18563D),
+          ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
         ),
-        primaryTextTheme: Theme.of(context).primaryTextTheme.apply(
-          fontFamily: widget.selectedLanguage == 'العربية' ? 'Cairo' : 'Inter',
+        borderRadius: BorderRadius.only(
+          bottomLeft: Radius.circular(24),
+          bottomRight: Radius.circular(24),
         ),
       ),
-      child: Directionality(
-      textDirection: isArabic ? TextDirection.rtl : TextDirection.ltr,
-      child: Scaffold(
-        backgroundColor: AppColors.background,
-        body: isLoading
-            ? const Center(
-          child: CircularProgressIndicator(
-            color: AppColors.primary,
+      child: Stack(
+        children: [
+          Positioned(
+            right: -10,
+            bottom: -24,
+            child: Icon(
+              Icons.forum_rounded,
+              size: 105,
+              color: Colors.white.withValues(alpha: 0.08),
+            ),
           ),
-        )
-            : RefreshIndicator(
-          onRefresh: loadConversations,
-          color: AppColors.primary,
-          child: errorMessage != null
-              ? buildErrorState()
-              : conversations.isEmpty
-              ? buildEmptyState()
-              : ListView(
-            physics:
-            const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(16),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
-                  Expanded(
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 11,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(30),
+                    ),
                     child: Text(
-                      tr(
-                        'Mes conversations',
-                        'My conversations',
-                        'محادثاتي',
+                      _tr(
+                        widget.selectedLanguage,
+                        'ESPACE BÉNÉVOLE',
+                        'VOLUNTEER SPACE',
+                        'فضاء المتطوع',
                       ),
                       style: const TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.darkGreen,
+                        color: Colors.white,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 1,
                       ),
                     ),
                   ),
-                  Text(
-                    '${conversations.length}',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.primary,
+                  const Spacer(),
+                  Material(
+                    color: Colors.white.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(13),
+                    child: IconButton(
+                      onPressed: isLoading ? null : loadConversations,
+                      tooltip: _tr(
+                        widget.selectedLanguage,
+                        'Actualiser',
+                        'Refresh',
+                        'تحديث',
+                      ),
+                      icon: const Icon(
+                        Icons.refresh_rounded,
+                        color: Colors.white,
+                        size: 23,
+                      ),
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 16),
-              ...conversations.map(buildConversationCard),
+              const SizedBox(height: 10),
+              Text(
+                _tr(
+                  widget.selectedLanguage,
+                  'Messages',
+                  'Messages',
+                  'الرسائل',
+                ),
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 22,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                _tr(
+                  widget.selectedLanguage,
+                  'Communiquez avec les associations.',
+                  'Communicate with associations.',
+                  'تواصل مع الجمعيات.',
+                ),
+                style: TextStyle(
+                  color: Colors.white.withValues(alpha: 0.86),
+                  fontSize: 12,
+                  height: 1.5,
+                ),
+              ),
             ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildContent() {
+    if (isLoading) {
+      return const Padding(
+        padding: EdgeInsets.only(top: 100),
+        child: Center(
+          child: CircularProgressIndicator(color: _profileGreen),
+        ),
+      );
+    }
+
+    if (errorMessage != null) {
+      return _buildMessageState(
+        icon: Icons.wifi_off_rounded,
+        title: _tr(
+          widget.selectedLanguage,
+          'Connexion impossible',
+          'Connection problem',
+          'مشكلة في الاتصال',
+        ),
+        subtitle: errorMessage!,
+        showRetry: true,
+      );
+    }
+
+    if (conversations.isEmpty) {
+      return _buildMessageState(
+        icon: Icons.mark_chat_unread_outlined,
+        title: _tr(
+          widget.selectedLanguage,
+          'Aucun message pour le moment',
+          'No messages yet',
+          'لا توجد رسائل حاليا',
+        ),
+        subtitle: _tr(
+          widget.selectedLanguage,
+          'Vos conversations avec les associations apparaîtront ici.',
+          'Your conversations with associations will appear here.',
+          'ستظهر محادثاتك مع الجمعيات هنا.',
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 25, 18, 25),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  _tr(
+                    widget.selectedLanguage,
+                    'Vos conversations',
+                    'Your conversations',
+                    'محادثاتك',
+                  ),
+                  style: const TextStyle(
+                    color: _darkGreen,
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 11,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: _lightGreen,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  '${conversations.length}',
+                  style: const TextStyle(
+                    color: _darkGreen,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 15),
+          ...conversations.map(_buildConversationCard),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildConversationCard(dynamic conversation) {
+    final name = _contactName(conversation);
+    final message = _lastMessageText(conversation);
+    final last = _lastMessage(conversation);
+    final unread = _unreadCount(conversation);
+    final date = _formatDate(last['created_at']);
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 13),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.035),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(20),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(20),
+          onTap: () => openConversation(conversation),
+          child: Padding(
+            padding: const EdgeInsets.all(15),
+            child: Row(
+              children: [
+                Container(
+                  width: 54,
+                  height: 54,
+                  decoration: BoxDecoration(
+                    color: _lightGreen,
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  child: Center(
+                    child: Text(
+                      _contactInitial(conversation),
+                      style: const TextStyle(
+                        color: _darkGreen,
+                        fontSize: 22,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 13),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: _darkGreen,
+                          fontSize: 15,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 7),
+                      Text(
+                        message,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: unread > 0 ? _darkGreen : _greyText,
+                          fontSize: 12,
+                          fontWeight: unread > 0
+                              ? FontWeight.w600
+                              : FontWeight.normal,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    if (date.isNotEmpty)
+                      Text(
+                        date,
+                        style: const TextStyle(
+                          color: _greyText,
+                          fontSize: 10,
+                        ),
+                      ),
+                    const SizedBox(height: 9),
+                    if (unread > 0)
+                      Container(
+                        constraints: const BoxConstraints(
+                          minWidth: 21,
+                          minHeight: 21,
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 3,
+                        ),
+                        decoration: const BoxDecoration(
+                          color: _profileGreen,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Center(
+                          child: Text(
+                            unread.toString(),
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      )
+                    else
+                      const Icon(
+                        Icons.arrow_forward_ios_rounded,
+                        color: _greyText,
+                        size: 14,
+                      ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
-    ),
+    );
+  }
+
+  Widget _buildMessageState({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    bool showRetry = false,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(30, 85, 30, 50),
+      child: Center(
+        child: Column(
+          children: [
+            Container(
+              width: 90,
+              height: 90,
+              decoration: const BoxDecoration(
+                color: _lightGreen,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(icon, color: _profileGreen, size: 40),
+            ),
+            const SizedBox(height: 22),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: _darkGreen,
+                fontSize: 17,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 9),
+            Text(
+              subtitle,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: _greyText,
+                fontSize: 13,
+                height: 1.6,
+              ),
+            ),
+            if (showRetry) ...[
+              const SizedBox(height: 22),
+              ElevatedButton.icon(
+                onPressed: loadConversations,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: _profileGreen,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(13),
+                  ),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 12,
+                  ),
+                ),
+                icon: const Icon(Icons.refresh_rounded, size: 18),
+                label: Text(
+                  _tr(
+                    widget.selectedLanguage,
+                    'Réessayer',
+                    'Try again',
+                    'إعادة المحاولة',
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }
 
-// --------------------------------------------------
 // CHAT SCREEN
-// --------------------------------------------------
 
 class VolunteerChatScreen extends StatefulWidget {
   final dynamic conversationId;
@@ -428,39 +654,25 @@ class VolunteerChatScreen extends StatefulWidget {
   });
 
   @override
-  State<VolunteerChatScreen> createState() =>
-      _VolunteerChatScreenState();
+  State<VolunteerChatScreen> createState() => _VolunteerChatScreenState();
 }
 
 class _VolunteerChatScreenState extends State<VolunteerChatScreen> {
-  final TextEditingController messageController =
-  TextEditingController();
-
+  final TextEditingController messageController = TextEditingController();
   final ScrollController scrollController = ScrollController();
 
   List<dynamic> messages = [];
-
   bool isLoading = true;
   bool isSending = false;
-  bool isLoadingProfile = true;
-
   String? errorMessage;
+  dynamic currentUserId;
 
-  int? currentUserId;
-
-  bool get isArabic => widget.selectedLanguage == 'العربية';
-  bool get isEnglish => widget.selectedLanguage == 'English';
-
-  String tr(String fr, String en, String ar) {
-    if (isArabic) return ar;
-    if (isEnglish) return en;
-    return fr;
-  }
+  bool get isArabic => _isArabic(widget.selectedLanguage);
 
   @override
   void initState() {
     super.initState();
-    initializeChat();
+    loadChat();
   }
 
   @override
@@ -470,155 +682,80 @@ class _VolunteerChatScreenState extends State<VolunteerChatScreen> {
     super.dispose();
   }
 
-  Future<void> initializeChat() async {
-    await loadCurrentUser();
-
-    if (!mounted) return;
-
-    await loadMessages();
-  }
-
-  // Récupérer l'ID du compte connecté depuis Laravel.
-  Future<void> loadCurrentUser() async {
-    final response = await ApiService.get('profile');
-
-    if (!mounted) return;
-
-    if (response['success'] == true) {
-      final data = response['data'];
-
-      dynamic user;
-
-      if (data is Map) {
-        user = data['user'] ?? data['data'] ?? data;
-      }
-
-      if (user is Map && user['id'] != null) {
-        final parsedId = int.tryParse(user['id'].toString());
-
-        setState(() {
-          currentUserId = parsedId;
-          isLoadingProfile = false;
-        });
-
-        return;
-      }
+  Future<void> loadChat() async {
+    if (mounted) {
+      setState(() {
+        isLoading = true;
+        errorMessage = null;
+      });
     }
 
-    setState(() {
-      isLoadingProfile = false;
-    });
+    try {
+      final results = await Future.wait([
+        ApiService.get('profile'),
+        ApiService.get(
+          'conversations/${widget.conversationId}/messages',
+        ),
+      ]);
 
-    showMessage(
-      tr(
-        'Impossible de récupérer votre profil. Les messages ne peuvent pas être identifiés correctement.',
-        'Unable to retrieve your profile. Messages cannot be identified correctly.',
-        'تعذر استرجاع ملفك الشخصي. لا يمكن تحديد الرسائل بشكل صحيح.',
-      ),
-    );
-  }
+      final profile = _asMap(results[0]);
+      final profileData = _asMap(profile['data']);
+      final user = profileData.isNotEmpty ? profileData : profile;
 
-  Future<void> loadMessages() async {
-    if (!mounted) return;
+      final userId = user['id'];
+      final messageList = _extractList(results[1], 'messages');
 
-    setState(() {
-      isLoading = true;
-      errorMessage = null;
-    });
-
-    final id = widget.conversationId;
-
-    final response = await ApiService.get(
-      'conversations/$id/messages',
-    );
-
-    if (!mounted) return;
-
-    if (response['success'] == true) {
-      final data = response['data'];
-      List<dynamic> result = [];
-
-      if (data is Map && data['messages'] is Map) {
-        final paginator = data['messages'];
-
-        if (paginator['data'] is List) {
-          result = paginator['data'];
-        }
-      } else if (data is Map && data['messages'] is List) {
-        result = data['messages'];
-      }
+      if (!mounted) return;
 
       setState(() {
-        messages = result;
+        currentUserId = userId;
+        messages = messageList;
         isLoading = false;
       });
 
       await markAsRead();
-      scrollToBottom();
-    } else {
+      _scrollToBottom();
+    } catch (e) {
+      if (!mounted) return;
+
       setState(() {
-        errorMessage = response['message'] ??
-            tr(
-              'Impossible de charger les messages.',
-              'Unable to load messages.',
-              'تعذر تحميل الرسائل.',
-            );
         isLoading = false;
+        errorMessage = _tr(
+          widget.selectedLanguage,
+          'Impossible de charger la conversation.',
+          'Unable to load conversation.',
+          'تعذر تحميل المحادثة.',
+        );
       });
     }
   }
 
   Future<void> markAsRead() async {
-    final id = widget.conversationId;
-
-    await ApiService.put(
-      'conversations/$id/read',
-      {},
-    );
-  }
-
-  Future<void> sendMessage() async {
-    final contenu = messageController.text.trim();
-
-    if (contenu.isEmpty || isSending) return;
-
-    setState(() {
-      isSending = true;
-    });
-
-    final id = widget.conversationId;
-
-    final response = await ApiService.post(
-      'conversations/$id/messages',
-      {
-        'contenu': contenu,
-      },
-    );
-
-    if (!mounted) return;
-
-    if (response['success'] == true) {
-      messageController.clear();
-      await loadMessages();
-    } else {
-      showMessage(
-        response['message'] ??
-            tr(
-              'Impossible d’envoyer le message.',
-              'Unable to send the message.',
-              'تعذر إرسال الرسالة.',
-            ),
+    try {
+      await ApiService.put(
+        'conversations/${widget.conversationId}/read',
+        {},
       );
-    }
-
-    if (mounted) {
-      setState(() {
-        isSending = false;
-      });
+    } catch (_) {
+      // Keep the conversation visible if marking as read fails.
     }
   }
 
-  void scrollToBottom() {
+  bool _isMine(dynamic message) {
+    final map = _asMap(message);
+    final senderId = map['sender_id'];
+
+    if (currentUserId == null || senderId == null) return false;
+
+    return senderId.toString() == currentUserId.toString();
+  }
+
+  String _messageContent(dynamic message) {
+    final map = _asMap(message);
+    return map['contenu']?.toString() ?? '';
+  }
+
+  void _scrollToBottom() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !scrollController.hasClients) return;
 
@@ -630,316 +767,365 @@ class _VolunteerChatScreenState extends State<VolunteerChatScreen> {
     });
   }
 
-  void showMessage(String message) {
-    if (!mounted) return;
+  Future<void> sendMessage() async {
+    final contenu = messageController.text.trim();
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        behavior: SnackBarBehavior.floating,
+    if (contenu.isEmpty || isSending) return;
+
+    setState(() => isSending = true);
+    messageController.clear();
+
+    try {
+      await ApiService.post(
+        'conversations/${widget.conversationId}/messages',
+        {'contenu': contenu},
+      );
+
+      await loadChat();
+    } catch (e) {
+      if (!mounted) return;
+
+      messageController.text = contenu;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            _tr(
+              widget.selectedLanguage,
+              'Impossible d’envoyer le message.',
+              'Unable to send message.',
+              'تعذر إرسال الرسالة.',
+            ),
+          ),
+          backgroundColor: Colors.red.shade700,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => isSending = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Directionality(
+      textDirection: isArabic ? TextDirection.rtl : TextDirection.ltr,
+      child: Scaffold(
+        backgroundColor: _pageBackground,
+        appBar: _buildAppBar(),
+        body: Column(
+          children: [
+            Expanded(child: _buildChatBody()),
+            _buildComposer(),
+          ],
+        ),
       ),
     );
   }
 
-  String formatTime(dynamic value) {
-    if (value == null) return '';
-
-    try {
-      final date = DateTime.parse(value.toString()).toLocal();
-
-      final hour = date.hour.toString().padLeft(2, '0');
-      final minute = date.minute.toString().padLeft(2, '0');
-
-      return '$hour:$minute';
-    } catch (_) {
-      return '';
-    }
+  PreferredSizeWidget _buildAppBar() {
+    return AppBar(
+      backgroundColor: _darkGreen,
+      foregroundColor: Colors.white,
+      elevation: 0,
+      titleSpacing: 0,
+      title: Row(
+        children: [
+          Container(
+            width: 39,
+            height: 39,
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.15),
+              shape: BoxShape.circle,
+            ),
+            child: Center(
+              child: Text(
+                widget.contactName.trim().isNotEmpty
+                    ? widget.contactName.trim()[0].toUpperCase()
+                    : 'A',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 17,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 11),
+          Expanded(
+            child: Text(
+              widget.contactName,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        IconButton(
+          onPressed: loadChat,
+          icon: const Icon(Icons.refresh_rounded),
+          tooltip: _tr(
+            widget.selectedLanguage,
+            'Actualiser',
+            'Refresh',
+            'تحديث',
+          ),
+        ),
+      ],
+    );
   }
 
-  // Comparer sender_id avec l'ID du compte connecté.
-  bool isMyMessage(dynamic message) {
-    if (message is! Map) return false;
-
-    final senderId = message['sender_id'];
-
-    if (senderId == null || currentUserId == null) {
-      return false;
+  Widget _buildChatBody() {
+    if (isLoading) {
+      return const Center(
+        child: CircularProgressIndicator(color: _profileGreen),
+      );
     }
 
-    return senderId.toString() == currentUserId.toString();
+    if (errorMessage != null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(25),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.wifi_off_rounded,
+                size: 48,
+                color: _greyText,
+              ),
+              const SizedBox(height: 15),
+              Text(
+                errorMessage!,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: _greyText),
+              ),
+              const SizedBox(height: 15),
+              TextButton(
+                onPressed: loadChat,
+                child: Text(
+                  _tr(
+                    widget.selectedLanguage,
+                    'Réessayer',
+                    'Try again',
+                    'إعادة المحاولة',
+                  ),
+                  style: const TextStyle(color: _profileGreen),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    if (messages.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(30),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 80,
+                height: 80,
+                decoration: const BoxDecoration(
+                  color: _lightGreen,
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.chat_bubble_outline_rounded,
+                  color: _profileGreen,
+                  size: 36,
+                ),
+              ),
+              const SizedBox(height: 18),
+              Text(
+                _tr(
+                  widget.selectedLanguage,
+                  'Commencez la conversation',
+                  'Start the conversation',
+                  'ابدأ المحادثة',
+                ),
+                style: const TextStyle(
+                  color: _darkGreen,
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 7),
+              Text(
+                _tr(
+                  widget.selectedLanguage,
+                  'Envoyez votre premier message.',
+                  'Send your first message.',
+                  'أرسل رسالتك الأولى.',
+                ),
+                style: const TextStyle(
+                  color: _greyText,
+                  fontSize: 12,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return ListView.builder(
+      controller: scrollController,
+      padding: const EdgeInsets.fromLTRB(16, 20, 16, 20),
+      itemCount: messages.length,
+      itemBuilder: (context, index) {
+        return _buildMessageBubble(messages[index]);
+      },
+    );
   }
 
-  Widget buildMessageBubble(dynamic item) {
-    if (item is! Map) return const SizedBox.shrink();
-
-    final message = Map<String, dynamic>.from(item);
-    final contenu = message['contenu']?.toString() ?? '';
-
-    final sender = message['sender'];
-    final mine = isMyMessage(message);
+  Widget _buildMessageBubble(dynamic message) {
+    final mine = _isMine(message);
+    final map = _asMap(message);
+    final content = _messageContent(message);
+    final date = _formatDate(map['created_at']);
 
     return Align(
       alignment: mine
-          ? Alignment.centerRight
-          : Alignment.centerLeft,
+          ? AlignmentDirectional.centerEnd
+          : AlignmentDirectional.centerStart,
       child: Container(
         constraints: BoxConstraints(
-          maxWidth: MediaQuery.of(context).size.width * 0.75,
+          maxWidth: MediaQuery.of(context).size.width * 0.78,
         ),
-        margin: const EdgeInsets.symmetric(vertical: 5),
-        padding: const EdgeInsets.symmetric(
-          horizontal: 14,
-          vertical: 10,
-        ),
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.fromLTRB(15, 12, 15, 9),
         decoration: BoxDecoration(
-          color: mine ? AppColors.primary : Colors.white,
+          color: mine ? _profileGreen : Colors.white,
           borderRadius: BorderRadius.only(
-            topLeft: const Radius.circular(15),
-            topRight: const Radius.circular(15),
-            bottomLeft: Radius.circular(mine ? 15 : 3),
-            bottomRight: Radius.circular(mine ? 3 : 15),
+            topLeft: const Radius.circular(18),
+            topRight: const Radius.circular(18),
+            bottomLeft: Radius.circular(mine ? 18 : 4),
+            bottomRight: Radius.circular(mine ? 4 : 18),
           ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.04),
-              blurRadius: 4,
-              offset: const Offset(0, 2),
+              color: Colors.black.withValues(alpha: 0.025),
+              blurRadius: 7,
+              offset: const Offset(0, 3),
             ),
           ],
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
-            if (!mine && sender is Map)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 4),
-                child: Text(
-                  '${sender['prenom'] ?? ''} ${sender['nom'] ?? ''}'
-                      .trim(),
-                  style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.primary,
-                  ),
+            Text(
+              content,
+              style: TextStyle(
+                color: mine ? Colors.white : _darkGreen,
+                fontSize: 14,
+                height: 1.5,
+              ),
+            ),
+            if (date.isNotEmpty) ...[
+              const SizedBox(height: 5),
+              Text(
+                date,
+                style: TextStyle(
+                  color: mine
+                      ? Colors.white.withValues(alpha: 0.75)
+                      : _greyText,
+                  fontSize: 9,
                 ),
               ),
-            Text(
-              contenu,
-              style: TextStyle(
-                fontSize: 14,
-                color: mine ? Colors.white : Colors.black87,
-              ),
-            ),
-            const SizedBox(height: 5),
-            Text(
-              formatTime(message['created_at']),
-              style: TextStyle(
-                fontSize: 10,
-                color: mine ? Colors.white70 : Colors.grey,
-              ),
-            ),
+            ],
           ],
         ),
       ),
     );
   }
 
-  Widget buildMessagesList() {
-    if (messages.isEmpty) {
-      return ListView(
-        controller: scrollController,
-        physics: const AlwaysScrollableScrollPhysics(),
-        children: [
-          const SizedBox(height: 180),
-          const Icon(
-            Icons.chat_bubble_outline,
-            size: 55,
-            color: AppColors.secondaryText,
-          ),
-          const SizedBox(height: 12),
-          Center(
-            child: Text(
-              tr(
-                'Aucun message. Envoyez le premier message !',
-                'No messages. Send the first message!',
-                'لا توجد رسائل. أرسل أول رسالة!',
-              ),
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: AppColors.secondaryText,
-              ),
-            ),
+  Widget _buildComposer() {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(13, 12, 13, 16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 12,
+            offset: const Offset(0, -3),
           ),
         ],
-      );
-    }
-
-    return ListView.builder(
-      controller: scrollController,
-      physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.all(16),
-      itemCount: messages.length,
-      itemBuilder: (context, index) {
-        return buildMessageBubble(messages[index]);
-      },
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Theme(
-      data: Theme.of(context).copyWith(
-        textTheme: Theme.of(context).textTheme.apply(
-          fontFamily: widget.selectedLanguage == 'العربية' ? 'Cairo' : 'Inter',
-        ),
-        primaryTextTheme: Theme.of(context).primaryTextTheme.apply(
-          fontFamily: widget.selectedLanguage == 'العربية' ? 'Cairo' : 'Inter',
-        ),
       ),
-      child: Directionality(
-      textDirection: isArabic ? TextDirection.rtl : TextDirection.ltr,
-      child: Scaffold(
-        backgroundColor: AppColors.background,
-        appBar: AppBar(
-          elevation: 0,
-          scrolledUnderElevation: 0,
-          backgroundColor: AppColors.primary,
-          foregroundColor: Colors.white,
-          title: Text(
-            widget.contactName,
-            style: const TextStyle(
-              fontWeight: FontWeight.bold,
-              fontSize: 17,
-            ),
-          ),
-          actions: [
-            IconButton(
-              onPressed: loadMessages,
-              icon: const Icon(Icons.refresh),
-              tooltip: tr('Actualiser', 'Refresh', 'تحديث'),
-            ),
-          ],
-        ),
-        body: Column(
+      child: SafeArea(
+        top: false,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
           children: [
             Expanded(
-              child: isLoading || isLoadingProfile
-                  ? const Center(
-                child: CircularProgressIndicator(
-                  color: AppColors.primary,
+              child: Container(
+                decoration: BoxDecoration(
+                  color: _pageBackground,
+                  borderRadius: BorderRadius.circular(22),
+                  border: Border.all(color: const Color(0xFFE7EBE7)),
                 ),
-              )
-                  : errorMessage != null
-                  ? Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(
-                        Icons.cloud_off,
-                        size: 45,
-                        color: AppColors.secondaryText,
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        errorMessage!,
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 12),
-                      ElevatedButton(
-                        onPressed: loadMessages,
-                        child: Text(
-                          tr(
-                            'Réessayer',
-                            'Try again',
-                            'إعادة المحاولة',
-                          ),
-                        ),
-                      ),
-                    ],
+                child: TextField(
+                  controller: messageController,
+                  minLines: 1,
+                  maxLines: 5,
+                  textInputAction: TextInputAction.newline,
+                  decoration: InputDecoration(
+                    hintText: _tr(
+                      widget.selectedLanguage,
+                      'Écrire un message...',
+                      'Write a message...',
+                      'اكتب رسالة...',
+                    ),
+                    hintStyle: const TextStyle(
+                      color: _greyText,
+                      fontSize: 13,
+                    ),
+                    border: InputBorder.none,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 18,
+                      vertical: 13,
+                    ),
                   ),
                 ),
-              )
-                  : RefreshIndicator(
-                onRefresh: loadMessages,
-                color: AppColors.primary,
-                child: buildMessagesList(),
               ),
             ),
-            Container(
-              padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black12,
-                    blurRadius: 5,
-                    offset: Offset(0, -2),
-                  ),
-                ],
-              ),
-              child: SafeArea(
-                top: false,
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: messageController,
-                        minLines: 1,
-                        maxLines: 4,
-                        textCapitalization:
-                        TextCapitalization.sentences,
-                        decoration: InputDecoration(
-                          hintText: tr(
-                            'Écrire un message...',
-                            'Write a message...',
-                            'اكتب رسالة...',
-                          ),
-                          filled: true,
-                          fillColor: AppColors.background,
-                          contentPadding:
-                          const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 12,
-                          ),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(25),
-                            borderSide: BorderSide.none,
-                          ),
-                        ),
-                        onSubmitted: (_) => sendMessage(),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    CircleAvatar(
-                      backgroundColor: AppColors.primary,
-                      child: IconButton(
-                        onPressed: isSending ? null : sendMessage,
-                        icon: isSending
-                            ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(
-                            color: Colors.white,
-                            strokeWidth: 2,
-                          ),
-                        )
-                            : const Icon(
-                          Icons.send,
-                          color: Colors.white,
-                          size: 20,
-                        ),
-                      ),
-                    ),
-                  ],
+            const SizedBox(width: 9),
+            GestureDetector(
+              onTap: isSending ? null : sendMessage,
+              child: Container(
+                width: 49,
+                height: 49,
+                decoration: BoxDecoration(
+                  color: isSending ? _greyText : _profileGreen,
+                  borderRadius: BorderRadius.circular(17),
                 ),
+                child: isSending
+                    ? const Padding(
+                        padding: EdgeInsets.all(14),
+                        child: CircularProgressIndicator(
+                          color: Colors.white,
+                          strokeWidth: 2,
+                        ),
+                      )
+                    : const Icon(
+                        Icons.send_rounded,
+                        color: Colors.white,
+                        size: 21,
+                      ),
               ),
             ),
           ],
         ),
       ),
-    ),
     );
   }
 }

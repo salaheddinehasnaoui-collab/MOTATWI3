@@ -112,8 +112,8 @@ class _AssociationApplicationsScreenState
 
   String getStatus(Map<String, dynamic> application) {
     return (application['statut'] ??
-        application['status'] ??
-        'pending')
+            application['status'] ??
+            'pending')
         .toString()
         .toLowerCase();
   }
@@ -232,9 +232,9 @@ class _AssociationApplicationsScreenState
   }
 
   Future<void> updateApplicationStatus(
-      Map<String, dynamic> application,
-      String action,
-      ) async {
+    Map<String, dynamic> application,
+    String action,
+  ) async {
     if (isProcessing) return;
 
     final id = application['id'];
@@ -258,31 +258,34 @@ class _AssociationApplicationsScreenState
       builder: (dialogContext) => Directionality(
         textDirection: isArabic ? TextDirection.rtl : TextDirection.ltr,
         child: AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
           title: Text(
             isAccept
                 ? tr(
-              'Accepter la candidature ?',
-              'Accept application?',
-              'قبول الترشيح؟',
-            )
+                    'Accepter la candidature ?',
+                    'Accept application?',
+                    'قبول الترشيح؟',
+                  )
                 : tr(
-              'Refuser la candidature ?',
-              'Reject application?',
-              'رفض الترشيح؟',
-            ),
+                    'Refuser la candidature ?',
+                    'Reject application?',
+                    'رفض الترشيح؟',
+                  ),
           ),
           content: Text(
             isAccept
                 ? tr(
-              'Voulez-vous accepter la candidature de ${volunteerName(application)} ?',
-              'Do you want to accept ${volunteerName(application)}\'s application?',
-              'هل تريد قبول ترشيح ${volunteerName(application)}؟',
-            )
+                    'Voulez-vous accepter la candidature de ${volunteerName(application)} ?',
+                    'Do you want to accept ${volunteerName(application)}\'s application?',
+                    'هل تريد قبول ترشيح ${volunteerName(application)}؟',
+                  )
                 : tr(
-              'Voulez-vous refuser la candidature de ${volunteerName(application)} ?',
-              'Do you want to reject ${volunteerName(application)}\'s application?',
-              'هل تريد رفض ترشيح ${volunteerName(application)}؟',
-            ),
+                    'Voulez-vous refuser la candidature de ${volunteerName(application)} ?',
+                    'Do you want to reject ${volunteerName(application)}\'s application?',
+                    'هل تريد رفض ترشيح ${volunteerName(application)}؟',
+                  ),
           ),
           actions: [
             TextButton(
@@ -292,8 +295,11 @@ class _AssociationApplicationsScreenState
             ElevatedButton(
               style: ElevatedButton.styleFrom(
                 backgroundColor:
-                isAccept ? AppColors.primary : AppColors.error,
+                    isAccept ? AppColors.primary : AppColors.error,
                 foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
               onPressed: () => Navigator.pop(dialogContext, true),
               child: Text(
@@ -325,15 +331,15 @@ class _AssociationApplicationsScreenState
         showMessage(
           isAccept
               ? tr(
-            'Candidature acceptée avec succès.',
-            'Application accepted successfully.',
-            'تم قبول الترشيح بنجاح.',
-          )
+                  'Candidature acceptée avec succès.',
+                  'Application accepted successfully.',
+                  'تم قبول الترشيح بنجاح.',
+                )
               : tr(
-            'Candidature refusée avec succès.',
-            'Application rejected successfully.',
-            'تم رفض الترشيح بنجاح.',
-          ),
+                  'Candidature refusée avec succès.',
+                  'Application rejected successfully.',
+                  'تم رفض الترشيح بنجاح.',
+                ),
         );
 
         await loadApplications();
@@ -365,8 +371,8 @@ class _AssociationApplicationsScreenState
   }
 
   Future<void> showApplicationDetails(
-      Map<String, dynamic> application,
-      ) async {
+    Map<String, dynamic> application,
+  ) async {
     final id = application['id'];
 
     Map<String, dynamic> details = application;
@@ -374,7 +380,7 @@ class _AssociationApplicationsScreenState
     if (id != null) {
       try {
         final response =
-        await ApiService.get('association/applications/$id');
+            await ApiService.get('association/applications/$id');
 
         if (!mounted) return;
 
@@ -400,143 +406,148 @@ class _AssociationApplicationsScreenState
       context: context,
       builder: (dialogContext) {
         return Theme(
-      data: Theme.of(context).copyWith(
-        textTheme: Theme.of(context).textTheme.apply(
-          fontFamily: widget.selectedLanguage == 'العربية' ? 'Cairo' : 'Inter',
-        ),
-        primaryTextTheme: Theme.of(context).primaryTextTheme.apply(
-          fontFamily: widget.selectedLanguage == 'العربية' ? 'Cairo' : 'Inter',
-        ),
-      ),
-      child: Directionality(
-          textDirection: isArabic ? TextDirection.rtl : TextDirection.ltr,
-          child: AlertDialog(
-            title: Text(
-              tr(
-                'Détails de la candidature',
-                'Application details',
-                'تفاصيل الترشيح',
-              ),
-            ),
-            content: SizedBox(
-              width: 450,
-              child: SingleChildScrollView(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Center(
-                      child: CircleAvatar(
-                        radius: 32,
-                        backgroundColor:
-                        AppColors.primary.withValues(alpha: 0.12),
-                        child: const Icon(
-                          Icons.person,
-                          size: 34,
-                          color: AppColors.primary,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Center(
-                      child: Text(
-                        volunteerName(details),
-                        style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.darkGreen,
-                        ),
-                        textAlign: TextAlign.center,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Center(
-                      child: Chip(
-                        label: Text(statusLabel(status)),
-                        backgroundColor:
-                        statusColor(status).withValues(alpha: 0.12),
-                        labelStyle: TextStyle(
-                          color: statusColor(status),
-                          fontWeight: FontWeight.w600,
-                        ),
-                        side: BorderSide.none,
-                      ),
-                    ),
-                    const Divider(height: 28),
-                    detailRow(
-                      Icons.email_outlined,
-                      tr('Email', 'Email', 'البريد الإلكتروني'),
-                      volunteerEmail(details),
-                    ),
-                    detailRow(
-                      Icons.phone_outlined,
-                      tr('Téléphone', 'Phone', 'الهاتف'),
-                      volunteerPhone(details),
-                    ),
-                    detailRow(
-                      Icons.event_outlined,
-                      tr('Activité', 'Activity', 'النشاط'),
-                      activityTitle(details),
-                    ),
-                    detailRow(
-                      Icons.calendar_today_outlined,
-                      tr(
-                        'Date de candidature',
-                        'Application date',
-                        'تاريخ الترشيح',
-                      ),
-                      formatDate(
-                        details['created_at'] ??
-                            details['date_candidature'],
-                      ),
-                    ),
-                    if (details['message'] != null &&
-                        details['message'].toString().isNotEmpty)
-                      detailRow(
-                        Icons.message_outlined,
-                        tr('Message', 'Message', 'الرسالة'),
-                        details['message'].toString(),
-                      ),
-                  ],
+          data: Theme.of(context).copyWith(
+            textTheme: Theme.of(context).textTheme.apply(
+                  fontFamily: isArabic ? 'Cairo' : 'Inter',
                 ),
-              ),
-            ),
-            actions: [
-              if (isPending) ...[
-                TextButton(
-                  onPressed: isProcessing
-                      ? null
-                      : () {
-                    Navigator.pop(dialogContext);
-                    updateApplicationStatus(details, 'reject');
-                  },
-                  child: Text(
-                    tr('Refuser', 'Reject', 'رفض'),
-                    style: const TextStyle(color: AppColors.error),
-                  ),
-                ),
-                ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    foregroundColor: Colors.white,
-                  ),
-                  onPressed: isProcessing
-                      ? null
-                      : () {
-                    Navigator.pop(dialogContext);
-                    updateApplicationStatus(details, 'accept');
-                  },
-                  child: Text(tr('Accepter', 'Accept', 'قبول')),
-                ),
-              ] else
-                TextButton(
-                  onPressed: () => Navigator.pop(dialogContext),
-                  child: Text(tr('Fermer', 'Close', 'إغلاق')),
-                ),
-            ],
+            primaryTextTheme:
+                Theme.of(context).primaryTextTheme.apply(
+                      fontFamily: isArabic ? 'Cairo' : 'Inter',
+                    ),
           ),
-        ),
-    );
+          child: Directionality(
+            textDirection:
+                isArabic ? TextDirection.rtl : TextDirection.ltr,
+            child: AlertDialog(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(20),
+              ),
+              title: Text(
+                tr(
+                  'Détails de la candidature',
+                  'Application details',
+                  'تفاصيل الترشيح',
+                ),
+              ),
+              content: SizedBox(
+                width: 450,
+                child: SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Center(
+                        child: CircleAvatar(
+                          radius: 32,
+                          backgroundColor:
+                              AppColors.primary.withValues(alpha: 0.12),
+                          child: const Icon(
+                            Icons.person,
+                            size: 34,
+                            color: AppColors.primary,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Center(
+                        child: Text(
+                          volunteerName(details),
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.darkGreen,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Center(
+                        child: Chip(
+                          label: Text(statusLabel(status)),
+                          backgroundColor:
+                              statusColor(status).withValues(alpha: 0.12),
+                          labelStyle: TextStyle(
+                            color: statusColor(status),
+                            fontWeight: FontWeight.w600,
+                          ),
+                          side: BorderSide.none,
+                        ),
+                      ),
+                      const Divider(height: 28),
+                      detailRow(
+                        Icons.email_outlined,
+                        tr('Email', 'Email', 'البريد الإلكتروني'),
+                        volunteerEmail(details),
+                      ),
+                      detailRow(
+                        Icons.phone_outlined,
+                        tr('Téléphone', 'Phone', 'الهاتف'),
+                        volunteerPhone(details),
+                      ),
+                      detailRow(
+                        Icons.event_outlined,
+                        tr('Activité', 'Activity', 'النشاط'),
+                        activityTitle(details),
+                      ),
+                      detailRow(
+                        Icons.calendar_today_outlined,
+                        tr(
+                          'Date de candidature',
+                          'Application date',
+                          'تاريخ الترشيح',
+                        ),
+                        formatDate(
+                          details['created_at'] ??
+                              details['date_candidature'],
+                        ),
+                      ),
+                      if (details['message'] != null &&
+                          details['message'].toString().isNotEmpty)
+                        detailRow(
+                          Icons.message_outlined,
+                          tr('Message', 'Message', 'الرسالة'),
+                          details['message'].toString(),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              actions: [
+                if (isPending) ...[
+                  TextButton(
+                    onPressed: isProcessing
+                        ? null
+                        : () {
+                            Navigator.pop(dialogContext);
+                            updateApplicationStatus(details, 'reject');
+                          },
+                    child: Text(
+                      tr('Refuser', 'Reject', 'رفض'),
+                      style: const TextStyle(color: AppColors.error),
+                    ),
+                  ),
+                  ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primary,
+                      foregroundColor: Colors.white,
+                    ),
+                    onPressed: isProcessing
+                        ? null
+                        : () {
+                            Navigator.pop(dialogContext);
+                            updateApplicationStatus(details, 'accept');
+                          },
+                    child: Text(tr('Accepter', 'Accept', 'قبول')),
+                  ),
+                ] else
+                  TextButton(
+                    onPressed: () => Navigator.pop(dialogContext),
+                    child: Text(tr('Fermer', 'Close', 'إغلاق')),
+                  ),
+              ],
+            ),
+          ),
+        );
       },
     );
   }
@@ -606,20 +617,25 @@ class _AssociationApplicationsScreenState
   }
 
   Widget buildApplicationCard(
-      Map<String, dynamic> application,
-      ) {
+    Map<String, dynamic> application,
+  ) {
     final status = getStatus(application);
     final isPending = status == 'pending';
 
     return Card(
+      surfaceTintColor: Colors.white,
+      clipBehavior: Clip.antiAlias,
       color: Colors.white,
       elevation: 1,
       margin: const EdgeInsets.only(bottom: 12),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(
+          color: Colors.grey.withAlpha(25),
+        ),
       ),
       child: InkWell(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(18),
         onTap: () => showApplicationDetails(application),
         child: Padding(
           padding: const EdgeInsets.all(15),
@@ -630,7 +646,7 @@ class _AssociationApplicationsScreenState
                 children: [
                   CircleAvatar(
                     backgroundColor:
-                    AppColors.primary.withValues(alpha: 0.12),
+                        AppColors.primary.withValues(alpha: 0.12),
                     child: const Icon(
                       Icons.person_outline,
                       color: AppColors.primary,
@@ -694,7 +710,7 @@ class _AssociationApplicationsScreenState
                     ),
                     decoration: BoxDecoration(
                       color:
-                      statusColor(status).withValues(alpha: 0.12),
+                          statusColor(status).withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Text(
@@ -717,9 +733,9 @@ class _AssociationApplicationsScreenState
                         onPressed: isProcessing
                             ? null
                             : () => updateApplicationStatus(
-                          application,
-                          'reject',
-                        ),
+                                  application,
+                                  'reject',
+                                ),
                         icon: const Icon(Icons.close, size: 18),
                         label: Text(
                           tr('Refuser', 'Reject', 'رفض'),
@@ -728,6 +744,9 @@ class _AssociationApplicationsScreenState
                           foregroundColor: AppColors.error,
                           side: const BorderSide(
                             color: AppColors.error,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
                           ),
                         ),
                       ),
@@ -738,9 +757,9 @@ class _AssociationApplicationsScreenState
                         onPressed: isProcessing
                             ? null
                             : () => updateApplicationStatus(
-                          application,
-                          'accept',
-                        ),
+                                  application,
+                                  'accept',
+                                ),
                         icon: const Icon(Icons.check, size: 18),
                         label: Text(
                           tr('Accepter', 'Accept', 'قبول'),
@@ -748,6 +767,9 @@ class _AssociationApplicationsScreenState
                         style: ElevatedButton.styleFrom(
                           backgroundColor: AppColors.primary,
                           foregroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
                         ),
                       ),
                     ),
@@ -768,17 +790,21 @@ class _AssociationApplicationsScreenState
       SnackBar(
         content: Text(message),
         backgroundColor:
-        isError ? AppColors.error : AppColors.primary,
+            isError ? AppColors.error : AppColors.primary,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+        ),
       ),
     );
   }
 
   Widget statCard(
-      String label,
-      String value,
-      IconData icon,
-      Color color,
-      ) {
+    String label,
+    String value,
+    IconData icon,
+    Color color,
+  ) {
     return Container(
       padding: const EdgeInsets.symmetric(
         horizontal: 10,
@@ -786,7 +812,11 @@ class _AssociationApplicationsScreenState
       ),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: Colors.grey.withAlpha(25),
+        ),
+        boxShadow: AppColors.softShadow,
       ),
       child: Column(
         children: [
@@ -814,6 +844,123 @@ class _AssociationApplicationsScreenState
     );
   }
 
+  Widget buildHeader() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(22, 22, 22, 27),
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Color(0xFF18563D),
+            Color(0xFF237A57),
+          ],
+        ),
+        borderRadius: BorderRadius.only(
+          bottomLeft: Radius.circular(26),
+          bottomRight: Radius.circular(26),
+        ),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  tr(
+                    'Candidatures',
+                    'Applications',
+                    'الترشيحات',
+                  ),
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 23,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 7),
+                Text(
+                  tr(
+                    'Consultez et gérez les demandes des volontaires.',
+                    'Review and manage volunteer applications.',
+                    'اطلع على طلبات المتطوعين وقم بإدارتها.',
+                  ),
+                  style: TextStyle(
+                    color: Colors.white.withAlpha(220),
+                    fontSize: 13,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          Material(
+            color: Colors.white.withAlpha(30),
+            borderRadius: BorderRadius.circular(14),
+            child: InkWell(
+              onTap: isLoading ? null : loadApplications,
+              borderRadius: BorderRadius.circular(14),
+              child: const SizedBox(
+                width: 46,
+                height: 46,
+                child: Icon(
+                  Icons.refresh_rounded,
+                  color: Colors.white,
+                  size: 24,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget buildEmptyState(bool noApplications) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 55),
+      child: Column(
+        children: [
+          Container(
+            width: 90,
+            height: 90,
+            decoration: BoxDecoration(
+              color: AppColors.primary.withAlpha(15),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.inbox_outlined,
+              size: 45,
+              color: AppColors.primary,
+            ),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            noApplications
+                ? tr(
+                    'Aucune candidature pour le moment.',
+                    'No applications yet.',
+                    'لا توجد ترشيحات حالياً.',
+                  )
+                : tr(
+                    'Aucun résultat trouvé.',
+                    'No results found.',
+                    'لم يتم العثور على نتائج.',
+                  ),
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: AppColors.darkGreen,
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final filtered = filteredApplications;
@@ -822,155 +969,216 @@ class _AssociationApplicationsScreenState
       textDirection: isArabic ? TextDirection.rtl : TextDirection.ltr,
       child: Scaffold(
         backgroundColor: AppColors.background,
-        appBar: AppBar(
-          foregroundColor: Colors.white,
-          title: Text(
-            tr('Candidatures', 'Applications', 'الترشيحات'),
-            style: const TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          backgroundColor: AppColors.primary,
-          elevation: 0,
-          actions: [
-            IconButton(
-              onPressed: loadApplications,
-              icon: const Icon(Icons.refresh),
-              tooltip: tr('Actualiser', 'Refresh', 'تحديث'),
+        body: Column(
+          children: [
+            buildHeader(),
+            Expanded(
+              child: isLoading
+                  ? const Center(
+                      child: CircularProgressIndicator(
+                        color: AppColors.primary,
+                      ),
+                    )
+                  : RefreshIndicator(
+                      onRefresh: loadApplications,
+                      color: AppColors.primary,
+                      child: ListView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: const EdgeInsets.fromLTRB(
+                          16,
+                          20,
+                          16,
+                          25,
+                        ),
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: statCard(
+                                  tr('Total', 'Total', 'المجموع'),
+                                  applications.length.toString(),
+                                  Icons.people_outline,
+                                  AppColors.primary,
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: statCard(
+                                  tr(
+                                    'En attente',
+                                    'Pending',
+                                    'قيد الانتظار',
+                                  ),
+                                  countStatus('pending').toString(),
+                                  Icons.hourglass_empty,
+                                  AppColors.accent,
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: statCard(
+                                  tr(
+                                    'Acceptées',
+                                    'Accepted',
+                                    'مقبولة',
+                                  ),
+                                  countStatus('accepted').toString(),
+                                  Icons.check_circle_outline,
+                                  AppColors.primary,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 22),
+                          Text(
+                            tr(
+                              'Rechercher',
+                              'Search',
+                              'البحث',
+                            ),
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.darkGreen,
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          TextField(
+                            onChanged: (value) {
+                              setState(() => searchQuery = value);
+                            },
+                            decoration: InputDecoration(
+                              hintText: tr(
+                                'Rechercher un volontaire ou une activité',
+                                'Search volunteer or activity',
+                                'ابحث عن متطوع أو نشاط',
+                              ),
+                              prefixIcon: const Icon(
+                                Icons.search,
+                                color: AppColors.primary,
+                              ),
+                              filled: true,
+                              fillColor: Colors.white,
+                              contentPadding:
+                                  const EdgeInsets.symmetric(vertical: 15),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(14),
+                                borderSide: BorderSide.none,
+                              ),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(14),
+                                borderSide: BorderSide(
+                                  color: Colors.grey.withAlpha(35),
+                                ),
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(14),
+                                borderSide: const BorderSide(
+                                  color: AppColors.primary,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 20),
+                          Text(
+                            tr(
+                              'Filtrer par statut',
+                              'Filter by status',
+                              'تصفية حسب الحالة',
+                            ),
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.darkGreen,
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: Row(
+                              children: [
+                                buildFilter(
+                                  'all',
+                                  tr('Toutes', 'All', 'الكل'),
+                                  applications.length,
+                                ),
+                                const SizedBox(width: 8),
+                                buildFilter(
+                                  'pending',
+                                  tr(
+                                    'En attente',
+                                    'Pending',
+                                    'قيد الانتظار',
+                                  ),
+                                  countStatus('pending'),
+                                ),
+                                const SizedBox(width: 8),
+                                buildFilter(
+                                  'accepted',
+                                  tr(
+                                    'Acceptées',
+                                    'Accepted',
+                                    'مقبولة',
+                                  ),
+                                  countStatus('accepted'),
+                                ),
+                                const SizedBox(width: 8),
+                                buildFilter(
+                                  'rejected',
+                                  tr(
+                                    'Refusées',
+                                    'Rejected',
+                                    'مرفوضة',
+                                  ),
+                                  countStatus('rejected'),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 18),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  tr(
+                                    'Liste des candidatures',
+                                    'Applications list',
+                                    'قائمة الترشيحات',
+                                  ),
+                                  style: const TextStyle(
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.bold,
+                                    color: AppColors.darkGreen,
+                                  ),
+                                ),
+                              ),
+                              Text(
+                                '${filtered.length} ${tr('résultat(s)', 'result(s)', 'نتيجة')}',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: AppColors.secondaryText,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          if (filtered.isEmpty)
+                            buildEmptyState(applications.isEmpty)
+                          else
+                            ...filtered.map(buildApplicationCard),
+                          if (isProcessing) ...[
+                            const SizedBox(height: 12),
+                            const Center(
+                              child: CircularProgressIndicator(
+                                color: AppColors.primary,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
             ),
           ],
-        ),
-        body: isLoading
-            ? const Center(
-          child: CircularProgressIndicator(
-            color: AppColors.primary,
-          ),
-        )
-            : RefreshIndicator(
-          onRefresh: loadApplications,
-          color: AppColors.primary,
-          child: ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: statCard(
-                      tr('Total', 'Total', 'المجموع'),
-                      applications.length.toString(),
-                      Icons.people_outline,
-                      AppColors.primary,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: statCard(
-                      tr('En attente', 'Pending', 'قيد الانتظار'),
-                      countStatus('pending').toString(),
-                      Icons.hourglass_empty,
-                      AppColors.accent,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: statCard(
-                      tr('Acceptées', 'Accepted', 'مقبولة'),
-                      countStatus('accepted').toString(),
-                      Icons.check_circle_outline,
-                      AppColors.primary,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 20),
-              TextField(
-                onChanged: (value) {
-                  setState(() => searchQuery = value);
-                },
-                decoration: InputDecoration(
-                  hintText: tr(
-                    'Rechercher un volontaire ou une activité',
-                    'Search volunteer or activity',
-                    'ابحث عن متطوع أو نشاط',
-                  ),
-                  prefixIcon: const Icon(Icons.search),
-                  filled: true,
-                  fillColor: Colors.white,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: BorderSide.none,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 14),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    buildFilter(
-                      'all',
-                      tr('Toutes', 'All', 'الكل'),
-                      applications.length,
-                    ),
-                    const SizedBox(width: 8),
-                    buildFilter(
-                      'pending',
-                      tr('En attente', 'Pending', 'قيد الانتظار'),
-                      countStatus('pending'),
-                    ),
-                    const SizedBox(width: 8),
-                    buildFilter(
-                      'accepted',
-                      tr('Acceptées', 'Accepted', 'مقبولة'),
-                      countStatus('accepted'),
-                    ),
-                    const SizedBox(width: 8),
-                    buildFilter(
-                      'rejected',
-                      tr('Refusées', 'Rejected', 'مرفوضة'),
-                      countStatus('rejected'),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 18),
-              if (filtered.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 60),
-                  child: Column(
-                    children: [
-                      const Icon(
-                        Icons.inbox_outlined,
-                        size: 65,
-                        color: AppColors.secondaryText,
-                      ),
-                      const SizedBox(height: 14),
-                      Text(
-                        applications.isEmpty
-                            ? tr(
-                          'Aucune candidature pour le moment.',
-                          'No applications yet.',
-                          'لا توجد ترشيحات حالياً.',
-                        )
-                            : tr(
-                          'Aucun résultat trouvé.',
-                          'No results found.',
-                          'لم يتم العثور على نتائج.',
-                        ),
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          color: AppColors.secondaryText,
-                          fontSize: 15,
-                        ),
-                      ),
-                    ],
-                  ),
-                )
-              else
-                ...filtered.map(buildApplicationCard),
-            ],
-          ),
         ),
       ),
     );

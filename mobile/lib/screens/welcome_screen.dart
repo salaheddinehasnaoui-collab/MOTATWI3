@@ -1,6 +1,5 @@
-import 'package:flutter/material.dart';
 
-import '../theme/app_colors.dart';
+import 'package:flutter/material.dart';
 import 'login_screen.dart';
 
 class WelcomeScreen extends StatefulWidget {
@@ -16,6 +15,10 @@ class WelcomeScreen extends StatefulWidget {
 }
 
 class _WelcomeScreenState extends State<WelcomeScreen> {
+  static const Color primary = Color(0xFF237A57);
+  static const Color darkGreen = Color(0xFF18563D);
+  static const Color accent = Color(0xFFD98A3A);
+
   late String selectedLanguage;
 
   bool get isArabic => selectedLanguage == 'العربية';
@@ -37,259 +40,284 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
   Widget build(BuildContext context) {
     return Theme(
       data: Theme.of(context).copyWith(
-        textTheme: Theme.of(context).textTheme.apply(fontFamily: currentFont),
+        textTheme: Theme.of(context).textTheme.apply(
+              fontFamily: currentFont,
+            ),
       ),
       child: Directionality(
         textDirection: isArabic ? TextDirection.rtl : TextDirection.ltr,
         child: Scaffold(
-          backgroundColor: AppColors.primaryDark,
+          backgroundColor: const Color(0xFFE7F3EC),
           body: LayoutBuilder(
             builder: (context, constraints) {
               final height = constraints.maxHeight;
               final width = constraints.maxWidth;
+              final compact = height < 700;
 
               return Stack(
                 fit: StackFit.expand,
                 children: [
-                  // Keep the original welcome image.
+                  // Background image
                   Image.asset(
                     'assets/images/welcome_volunteers.png',
                     fit: BoxFit.cover,
+                    alignment: Alignment.center,
                     errorBuilder: (context, error, stackTrace) {
                       return const DecoratedBox(
                         decoration: BoxDecoration(
-                          gradient: AppColors.primaryGradient,
-                        ),
-                        child: Center(
-                          child: Icon(
-                            Icons.volunteer_activism_rounded,
-                            size: 92,
-                            color: Colors.white,
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              Color(0xFFDDEFE5),
+                              Color(0xFF237A57),
+                            ],
                           ),
                         ),
                       );
                     },
                   ),
 
-                  // Darker overlay keeps the text readable on the same photo.
-                  DecoratedBox(
+                  // Light overlay at the top
+                  const DecoratedBox(
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
                         begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
+                        end: Alignment.center,
+                        stops: [0.0, 0.48, 1.0],
                         colors: [
-                          Colors.black.withValues(alpha: 0.38),
-                          Colors.black.withValues(alpha: 0.08),
-                          AppColors.primaryDark.withValues(alpha: 0.88),
+                          Color(0xF2E4F3EA),
+                          Color(0xCDE4F3EA),
+                          Colors.transparent,
                         ],
-                        stops: const [0.0, 0.42, 1.0],
+                      ),
+                    ),
+                  ),
+
+                  // Dark green overlay at the bottom
+                  const DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.center,
+                        end: Alignment.bottomCenter,
+                        stops: [0.35, 0.65, 1.0],
+                        colors: [
+                          Colors.transparent,
+                          Color(0xCC18563D),
+                          Color(0xFF124B35),
+                        ],
+                      ),
+                    ),
+                  ),
+
+                  // Decorative leaves
+                  Positioned(
+                    top: 30,
+                    left: -24,
+                    child: Transform.rotate(
+                      angle: -0.7,
+                      child: Icon(
+                        Icons.eco_rounded,
+                        size: 100,
+                        color: primary.withValues(alpha: 0.16),
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    top: 65,
+                    right: -28,
+                    child: Transform.rotate(
+                      angle: 0.7,
+                      child: Icon(
+                        Icons.eco_rounded,
+                        size: 90,
+                        color: primary.withValues(alpha: 0.13),
                       ),
                     ),
                   ),
 
                   SafeArea(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(22, 14, 22, 24),
-                      child: Column(
-                        children: [
-                          Row(
+                    child: Stack(
+                      children: [
+                        // Language selector
+                        Positioned(
+                          top: 8,
+                          right: 16,
+                          child: _languagePicker(),
+                        ),
+
+                        // Logo and welcome text
+                        Positioned(
+                          top: compact ? height * 0.07 : height * 0.09,
+                          left: 20,
+                          right: 20,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
                             children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 13,
-                                  vertical: 9,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: 0.16),
-                                  borderRadius: BorderRadius.circular(30),
-                                  border: Border.all(
-                                    color: Colors.white.withValues(alpha: 0.3),
-                                  ),
-                                ),
-                                child: const Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      Icons.volunteer_activism_rounded,
-                                      color: Colors.white,
-                                      size: 19,
-                                    ),
-                                    SizedBox(width: 7),
-                                    Text(
-                                      'MOTATWI3',
-                                      style: TextStyle(
-                                        color: Colors.white,
-                                        fontWeight: FontWeight.w800,
-                                        letterSpacing: 1.1,
-                                        fontSize: 14,
+                              Stack(
+                                alignment: Alignment.center,
+                                children: [
+                                  Container(
+                                    width: compact ? 76 : 88,
+                                    height: compact ? 76 : 88,
+                                    decoration: BoxDecoration(
+                                      color: Colors.white.withValues(
+                                        alpha: 0.35,
                                       ),
+                                      shape: BoxShape.circle,
                                     ),
-                                  ],
+                                  ),
+                                  Icon(
+                                    Icons.volunteer_activism_rounded,
+                                    size: compact ? 58 : 68,
+                                    color: accent,
+                                  ),
+                                  Positioned(
+                                    top: 2,
+                                    right: 15,
+                                    child: Icon(
+                                      Icons.circle,
+                                      size: 11,
+                                      color: primary,
+                                    ),
+                                  ),
+                                  Positioned(
+                                    top: 0,
+                                    left: 18,
+                                    child: Icon(
+                                      Icons.circle,
+                                      size: 10,
+                                      color: accent,
+                                    ),
+                                  ),
+                                ],
+                              ),
+
+                              const SizedBox(height: 5),
+
+                              Text(
+                                'MOTATWI3',
+                                style: TextStyle(
+                                  fontFamily: currentFont,
+                                  color: darkGreen,
+                                  fontSize: compact ? 27 : 32,
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: 1.2,
                                 ),
                               ),
-                              const Spacer(),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 2,
+
+                              const SizedBox(height: 5),
+
+                              Text(
+                                tr(
+                                  'Ensemble pour un Maroc\nplus solidaire',
+                                  'Together for a more\nsolidary Morocco',
+                                  'معاً من أجل مغرب\nأكثر تضامناً',
                                 ),
-                                decoration: BoxDecoration(
-                                  color: Colors.white,
-                                  borderRadius: BorderRadius.circular(30),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: Colors.black.withValues(alpha: 0.16),
-                                      blurRadius: 14,
-                                      offset: const Offset(0, 5),
-                                    ),
-                                  ],
-                                ),
-                                child: DropdownButtonHideUnderline(
-                                  child: DropdownButton<String>(
-                                    value: selectedLanguage,
-                                    borderRadius: BorderRadius.circular(16),
-                                    icon: const Icon(
-                                      Icons.keyboard_arrow_down_rounded,
-                                      color: AppColors.primary,
-                                    ),
-                                    style: TextStyle(
-                                      color: AppColors.primaryDark,
-                                      fontFamily: currentFont,
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                    items: ['Français', 'English', 'العربية']
-                                        .map(
-                                          (language) => DropdownMenuItem<String>(
-                                            value: language,
-                                            child: Text(language),
-                                          ),
-                                        )
-                                        .toList(),
-                                    onChanged: (value) {
-                                      if (value == null) return;
-                                      setState(() => selectedLanguage = value);
-                                    },
-                                  ),
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontFamily: currentFont,
+                                  color: const Color(0xFF234C3A),
+                                  fontSize: compact ? 13 : 15,
+                                  fontWeight: FontWeight.w600,
+                                  height: 1.4,
                                 ),
                               ),
                             ],
                           ),
-                          const Spacer(),
-                          ConstrainedBox(
+                        ),
+
+                        // Bottom content
+                        Positioned(
+                          left: 25,
+                          right: 25,
+                          bottom: compact ? 12 : 22,
+                          child: ConstrainedBox(
                             constraints: BoxConstraints(
-                              maxWidth: width > 600 ? 520 : double.infinity,
+                              maxWidth: width > 600 ? 500 : width,
                             ),
                             child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              mainAxisSize: MainAxisSize.min,
                               children: [
-                                Container(
-                                  alignment: Alignment.center,
-                                  width: 54,
-                                  height: 5,
-                                  decoration: BoxDecoration(
-                                    color: AppColors.accent,
-                                    borderRadius: BorderRadius.circular(20),
-                                  ),
-                                ),
-                                const SizedBox(height: 22),
                                 Text(
                                   tr(
-                                    'Ensemble, faisons la différence.',
-                                    'Together, let’s make a difference.',
-                                    'معاً، نصنع الفرق.',
+                                    'Agir · Partager · Construire',
+                                    'Act · Share · Build',
+                                    'تحرّك · شارك · ابنِ',
                                   ),
                                   textAlign: TextAlign.center,
                                   style: TextStyle(
-                                    color: Colors.white,
                                     fontFamily: currentFont,
-                                    fontSize: isArabic ? 30 : 29,
-                                    height: 1.3,
+                                    color: Colors.white,
+                                    fontSize: compact ? 14 : 16,
                                     fontWeight: FontWeight.w800,
-                                    letterSpacing: -0.4,
+                                    letterSpacing: 0.3,
                                     shadows: const [
                                       Shadow(
                                         color: Colors.black38,
-                                        blurRadius: 16,
-                                        offset: Offset(0, 3),
+                                        blurRadius: 8,
                                       ),
                                     ],
                                   ),
                                 ),
-                                const SizedBox(height: 16),
-                                Text(
-                                  tr(
-                                    'Rejoignez une communauté qui agit pour un avenir meilleur.',
-                                    'Join a community working towards a better future.',
-                                    'انضم إلى مجتمع يعمل من أجل مستقبل أفضل.',
-                                  ),
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    color: Colors.white.withValues(alpha: 0.9),
-                                    fontFamily: currentFont,
-                                    fontSize: isArabic ? 16 : 15,
-                                    height: 1.8,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                                const SizedBox(height: 34),
+
+                                SizedBox(height: compact ? 15 : 22),
+
                                 SizedBox(
-                                  height: 60,
-                                  child: DecoratedBox(
-                                    decoration: BoxDecoration(
-                                      gradient: AppColors.accentGradient,
-                                      borderRadius: BorderRadius.circular(19),
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color: Colors.black.withValues(alpha: 0.2),
-                                          blurRadius: 18,
-                                          offset: const Offset(0, 8),
+                                  width: double.infinity,
+                                  height: compact ? 50 : 56,
+                                  child: ElevatedButton(
+                                    onPressed: () {
+                                      Navigator.push(
+                                        context,
+                                        MaterialPageRoute(
+                                          builder: (_) => LoginScreen(
+                                            selectedLanguage:
+                                                selectedLanguage,
+                                          ),
+                                        ),
+                                      );
+                                    },
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: accent,
+                                      foregroundColor: Colors.white,
+                                      elevation: 7,
+                                      shadowColor: Colors.black45,
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius:
+                                            BorderRadius.circular(35),
+                                      ),
+                                    ),
+                                    child: Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      children: [
+                                        Text(
+                                          tr(
+                                            'Commencer',
+                                            'Get Started',
+                                            'ابدأ الآن',
+                                          ),
+                                          style: TextStyle(
+                                            fontFamily: currentFont,
+                                            fontSize: 17,
+                                            fontWeight: FontWeight.w800,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 10),
+                                        Icon(
+                                          isArabic
+                                              ? Icons.arrow_back_rounded
+                                              : Icons.arrow_forward_rounded,
+                                          size: 21,
                                         ),
                                       ],
                                     ),
-                                    child: ElevatedButton(
-                                      onPressed: () {
-                                        Navigator.push(
-                                          context,
-                                          MaterialPageRoute(
-                                            builder: (_) => LoginScreen(
-                                              selectedLanguage: selectedLanguage,
-                                            ),
-                                          ),
-                                        );
-                                      },
-                                      style: ElevatedButton.styleFrom(
-                                        backgroundColor: Colors.transparent,
-                                        foregroundColor: Colors.white,
-                                        shadowColor: Colors.transparent,
-                                        shape: RoundedRectangleBorder(
-                                          borderRadius: BorderRadius.circular(19),
-                                        ),
-                                      ),
-                                      child: Row(
-                                        mainAxisAlignment: MainAxisAlignment.center,
-                                        children: [
-                                          Text(
-                                            tr('Commencer', 'Get Started', 'ابدأ الآن'),
-                                            style: TextStyle(
-                                              fontFamily: currentFont,
-                                              fontSize: 17,
-                                              fontWeight: FontWeight.w800,
-                                            ),
-                                          ),
-                                          const SizedBox(width: 12),
-                                          Icon(
-                                            isArabic
-                                                ? Icons.arrow_back_rounded
-                                                : Icons.arrow_forward_rounded,
-                                            size: 21,
-                                          ),
-                                        ],
-                                      ),
-                                    ),
                                   ),
                                 ),
-                                const SizedBox(height: 26),
+
+                                SizedBox(height: compact ? 17 : 23),
+
                                 Row(
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
@@ -301,9 +329,8 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                               ],
                             ),
                           ),
-                          SizedBox(height: height < 650 ? 12 : 28),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   ),
                 ],
@@ -315,14 +342,72 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     );
   }
 
+  Widget _languagePicker() {
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: 11,
+        vertical: 2,
+      ),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.88),
+        borderRadius: BorderRadius.circular(25),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.08),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<String>(
+          value: selectedLanguage,
+          borderRadius: BorderRadius.circular(15),
+          icon: const Icon(
+            Icons.keyboard_arrow_down_rounded,
+            color: primary,
+          ),
+          style: TextStyle(
+            color: darkGreen,
+            fontFamily: currentFont,
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+          ),
+          items: const [
+            DropdownMenuItem(
+              value: 'Français',
+              child: Text('Français'),
+            ),
+            DropdownMenuItem(
+              value: 'English',
+              child: Text('English'),
+            ),
+            DropdownMenuItem(
+              value: 'العربية',
+              child: Text('العربية'),
+            ),
+          ],
+          onChanged: (value) {
+            if (value == null) return;
+            setState(() {
+              selectedLanguage = value;
+            });
+          },
+        ),
+      ),
+    );
+  }
+
   Widget _buildDot(bool active) {
     return AnimatedContainer(
       duration: const Duration(milliseconds: 250),
       margin: const EdgeInsets.symmetric(horizontal: 4),
-      width: active ? 24 : 7,
+      width: active ? 23 : 7,
       height: 7,
       decoration: BoxDecoration(
-        color: active ? AppColors.accent : Colors.white.withValues(alpha: 0.55),
+        color: active
+            ? accent
+            : Colors.white.withValues(alpha: 0.65),
         borderRadius: BorderRadius.circular(10),
       ),
     );

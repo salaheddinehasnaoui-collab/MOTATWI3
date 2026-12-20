@@ -33,11 +33,12 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
   int totalUsers = 0;
 
   bool get isArabic => widget.selectedLanguage == 'العربية';
-
   bool get isEnglish => widget.selectedLanguage == 'English';
 
   TextDirection get textDirection =>
       isArabic ? TextDirection.rtl : TextDirection.ltr;
+
+  String get fontFamily => isArabic ? 'Cairo' : 'Inter';
 
   String tr(String fr, String en, String ar) {
     if (isArabic) return ar;
@@ -61,7 +62,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
     if (value is Map<String, dynamic>) return value;
     if (value is Map) {
       return value.map(
-            (key, value) => MapEntry(key.toString(), value),
+        (key, value) => MapEntry(key.toString(), value),
       );
     }
     return {};
@@ -80,8 +81,8 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
     if (fullName.isNotEmpty) return fullName;
 
     return (user['name'] ??
-        user['email'] ??
-        tr('Utilisateur', 'User', 'مستخدم'))
+            user['email'] ??
+            tr('Utilisateur', 'User', 'مستخدم'))
         .toString();
   }
 
@@ -111,11 +112,20 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
     }
   }
 
+  IconData roleIcon(String role) {
+    switch (role) {
+      case 'association':
+        return Icons.groups_outlined;
+      case 'admin':
+        return Icons.admin_panel_settings_outlined;
+      default:
+        return Icons.person_outline;
+    }
+  }
+
   bool isActive(Map<String, dynamic> user) {
     final value = user['is_active'];
-
-    if (value == true || value == 1 || value == '1') return true;
-    return false;
+    return value == true || value == 1 || value == '1';
   }
 
   String statusLabel(bool active) {
@@ -165,18 +175,18 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
         users = rawUsers.map((item) => asMap(item)).toList();
 
         currentPage = int.tryParse(
-          '${paginator['current_page'] ?? currentPage}',
-        ) ??
+              '${paginator['current_page'] ?? currentPage}',
+            ) ??
             currentPage;
 
         lastPage = int.tryParse(
-          '${paginator['last_page'] ?? 1}',
-        ) ??
+              '${paginator['last_page'] ?? 1}',
+            ) ??
             1;
 
         totalUsers = int.tryParse(
-          '${paginator['total'] ?? users.length}',
-        ) ??
+              '${paginator['total'] ?? users.length}',
+            ) ??
             users.length;
 
         if (lastPage < 1) lastPage = 1;
@@ -245,7 +255,11 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
         SnackBar(
           content: Text(message),
           backgroundColor:
-          isError ? AppColors.error : AppColors.primary,
+              isError ? AppColors.error : AppColors.primary,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
         ),
       );
   }
@@ -292,119 +306,196 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
         final role = (user['role'] ?? '').toString();
 
         return Theme(
-      data: Theme.of(context).copyWith(
-        textTheme: Theme.of(context).textTheme.apply(
-          fontFamily: widget.selectedLanguage == 'العربية' ? 'Cairo' : 'Inter',
-        ),
-        primaryTextTheme: Theme.of(context).primaryTextTheme.apply(
-          fontFamily: widget.selectedLanguage == 'العربية' ? 'Cairo' : 'Inter',
-        ),
-      ),
-      child: Directionality(
-          textDirection: textDirection,
-          child: AlertDialog(
-            backgroundColor: AppColors.card,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(20),
-            ),
-            title: Text(
-              tr(
-                'Détails utilisateur',
-                'User details',
-                'تفاصيل المستخدم',
-              ),
-              style: const TextStyle(
-                color: AppColors.darkGreen,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            content: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Center(
-                    child: CircleAvatar(
-                      radius: 34,
-                      backgroundColor:
-                      AppColors.primary.withValues(alpha: 0.10),
-                      child: const Icon(
-                        Icons.person,
-                        size: 34,
-                        color: AppColors.primary,
-                      ),
+          data: Theme.of(context).copyWith(
+            textTheme: Theme.of(context).textTheme.apply(
+                  fontFamily: fontFamily,
+                ),
+            primaryTextTheme:
+                Theme.of(context).primaryTextTheme.apply(
+                      fontFamily: fontFamily,
                     ),
-                  ),
-                  const SizedBox(height: 18),
-                  _detail(
-                    tr('Nom complet', 'Full name', 'الاسم الكامل'),
-                    userName(user),
-                  ),
-                  _detail(
-                    'Email',
-                    (user['email'] ?? '-').toString(),
-                  ),
-                  _detail(
-                    tr('Téléphone', 'Phone', 'الهاتف'),
-                    (user['telephone'] ?? '-').toString(),
-                  ),
-                  _detail(
-                    tr('Rôle', 'Role', 'الدور'),
-                    roleLabel(role),
-                  ),
-                  _detail(
-                    tr('Langue', 'Language', 'اللغة'),
-                    languageLabel(user['langue']),
-                  ),
-                  _detail(
-                    tr('Statut', 'Status', 'الحالة'),
-                    statusLabel(active),
-                  ),
-                  _detail(
-                    tr('Date de création', 'Created at', 'تاريخ الإنشاء'),
-                    (user['created_at'] ?? '-').toString(),
-                  ),
-                ],
+          ),
+          child: Directionality(
+            textDirection: textDirection,
+            child: Dialog(
+              backgroundColor: AppColors.card,
+              insetPadding: const EdgeInsets.symmetric(horizontal: 22),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(24),
               ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialogContext),
-                child: Text(
-                  tr('Fermer', 'Close', 'إغلاق'),
-                  style: const TextStyle(
-                    color: AppColors.primary,
-                    fontWeight: FontWeight.bold,
+              child: Padding(
+                padding: const EdgeInsets.all(22),
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Align(
+                        alignment: AlignmentDirectional.topEnd,
+                        child: IconButton(
+                          onPressed: () => Navigator.pop(dialogContext),
+                          icon: const Icon(Icons.close),
+                          color: AppColors.secondaryText,
+                        ),
+                      ),
+                      CircleAvatar(
+                        radius: 38,
+                        backgroundColor:
+                            roleColor(role).withValues(alpha: 0.12),
+                        child: Icon(
+                          roleIcon(role),
+                          color: roleColor(role),
+                          size: 36,
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      Text(
+                        userName(user),
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: AppColors.darkGreen,
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 9),
+                      _statusBadge(active),
+                      const SizedBox(height: 22),
+                      _detail(
+                        tr('Nom complet', 'Full name', 'الاسم الكامل'),
+                        userName(user),
+                        Icons.person_outline,
+                      ),
+                      _detail(
+                        tr('Email', 'Email', 'البريد الإلكتروني'),
+                        (user['email'] ?? '-').toString(),
+                        Icons.email_outlined,
+                      ),
+                      _detail(
+                        tr('Téléphone', 'Phone', 'الهاتف'),
+                        (user['telephone'] ?? '-').toString(),
+                        Icons.phone_outlined,
+                      ),
+                      _detail(
+                        tr('Rôle', 'Role', 'الدور'),
+                        roleLabel(role),
+                        Icons.badge_outlined,
+                      ),
+                      _detail(
+                        tr('Langue', 'Language', 'اللغة'),
+                        languageLabel(user['langue']),
+                        Icons.language_outlined,
+                      ),
+                      _detail(
+                        tr('Statut', 'Status', 'الحالة'),
+                        statusLabel(active),
+                        Icons.verified_user_outlined,
+                      ),
+                      _detail(
+                        tr('Date de création', 'Created at', 'تاريخ الإنشاء'),
+                        (user['created_at'] ?? '-').toString(),
+                        Icons.calendar_today_outlined,
+                      ),
+                      const SizedBox(height: 12),
+                      SizedBox(
+                        width: double.infinity,
+                        child: OutlinedButton(
+                          onPressed: () => Navigator.pop(dialogContext),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppColors.primary,
+                            side: const BorderSide(
+                              color: AppColors.primary,
+                            ),
+                            padding: const EdgeInsets.symmetric(vertical: 13),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(13),
+                            ),
+                          ),
+                          child: Text(
+                            tr('Fermer', 'Close', 'إغلاق'),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
-            ],
+            ),
           ),
-        ),
-    );
+        );
       },
     );
   }
 
-  Widget _detail(String label, String value) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 13),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+  Widget _statusBadge(bool active) {
+    final color = active ? AppColors.primary : AppColors.error;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(30),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
+          Icon(
+            active ? Icons.check_circle : Icons.block,
+            color: color,
+            size: 14,
+          ),
+          const SizedBox(width: 6),
           Text(
-            label,
-            style: const TextStyle(
-              color: AppColors.secondaryText,
-              fontSize: 12,
+            statusLabel(active),
+            style: TextStyle(
+              color: color,
+              fontSize: 11,
+              fontWeight: FontWeight.bold,
             ),
           ),
-          const SizedBox(height: 4),
-          SelectableText(
-            value,
-            style: const TextStyle(
-              color: AppColors.darkGreen,
-              fontWeight: FontWeight.w600,
+        ],
+      ),
+    );
+  }
+
+  Widget _detail(String label, String value, IconData icon) {
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.background,
+        borderRadius: BorderRadius.circular(13),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            icon,
+            color: AppColors.primary,
+            size: 19,
+          ),
+          const SizedBox(width: 11),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: const TextStyle(
+                    color: AppColors.secondaryText,
+                    fontSize: 11,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                SelectableText(
+                  value,
+                  style: const TextStyle(
+                    color: AppColors.darkGreen,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 13,
+                  ),
+                ),
+              ],
             ),
           ),
         ],
@@ -438,18 +529,21 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
           textDirection: textDirection,
           child: AlertDialog(
             backgroundColor: AppColors.card,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+            ),
             title: Text(
               currentlyActive
                   ? tr(
-                'Désactiver le compte ?',
-                'Disable account?',
-                'تعطيل الحساب؟',
-              )
+                      'Désactiver le compte ?',
+                      'Disable account?',
+                      'تعطيل الحساب؟',
+                    )
                   : tr(
-                'Activer le compte ?',
-                'Activate account?',
-                'تفعيل الحساب؟',
-              ),
+                      'Activer le compte ?',
+                      'Activate account?',
+                      'تفعيل الحساب؟',
+                    ),
               style: const TextStyle(
                 color: AppColors.darkGreen,
                 fontWeight: FontWeight.bold,
@@ -458,15 +552,15 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
             content: Text(
               currentlyActive
                   ? tr(
-                'Voulez-vous vraiment désactiver ce compte ?',
-                'Are you sure you want to disable this account?',
-                'هل تريد حقاً تعطيل هذا الحساب؟',
-              )
+                      'Voulez-vous vraiment désactiver ce compte ?',
+                      'Are you sure you want to disable this account?',
+                      'هل تريد حقاً تعطيل هذا الحساب؟',
+                    )
                   : tr(
-                'Voulez-vous vraiment activer ce compte ?',
-                'Are you sure you want to activate this account?',
-                'هل تريد حقاً تفعيل هذا الحساب؟',
-              ),
+                      'Voulez-vous vraiment activer ce compte ?',
+                      'Are you sure you want to activate this account?',
+                      'هل تريد حقاً تفعيل هذا الحساب؟',
+                    ),
             ),
             actions: [
               TextButton(
@@ -483,6 +577,9 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                   backgroundColor: currentlyActive
                       ? AppColors.error
                       : AppColors.primary,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
                 ),
                 onPressed: () => Navigator.pop(dialogContext, true),
                 child: Text(
@@ -520,12 +617,11 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
 
       setState(() {
         final index = users.indexWhere(
-              (item) => int.tryParse('${item['id']}') == userId,
+          (item) => int.tryParse('${item['id']}') == userId,
         );
 
         if (index != -1) {
-          users[index]['is_active'] =
-              newStatus ?? !currentlyActive;
+          users[index]['is_active'] = newStatus ?? !currentlyActive;
         }
       });
 
@@ -533,15 +629,15 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
         response['message']?.toString() ??
             (currentlyActive
                 ? tr(
-              'Compte désactivé avec succès.',
-              'Account disabled successfully.',
-              'تم تعطيل الحساب بنجاح.',
-            )
+                    'Compte désactivé avec succès.',
+                    'Account disabled successfully.',
+                    'تم تعطيل الحساب بنجاح.',
+                  )
                 : tr(
-              'Compte activé avec succès.',
-              'Account activated successfully.',
-              'تم تفعيل الحساب بنجاح.',
-            )),
+                    'Compte activé avec succès.',
+                    'Account activated successfully.',
+                    'تم تفعيل الحساب بنجاح.',
+                  )),
       );
     } else {
       showMessage(
@@ -557,26 +653,43 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
   }
 
   Widget _statCard(
-      String title,
-      int value,
-      IconData icon,
-      Color color,
-      ) {
+    String title,
+    int value,
+    IconData icon,
+    Color color,
+  ) {
     return Expanded(
       child: Container(
-        padding: const EdgeInsets.all(13),
+        padding: const EdgeInsets.symmetric(
+          horizontal: 12,
+          vertical: 14,
+        ),
         decoration: BoxDecoration(
           color: AppColors.card,
-          borderRadius: BorderRadius.circular(15),
+          borderRadius: BorderRadius.circular(17),
           border: Border.all(
-            color: color.withValues(alpha: 0.15),
+            color: color.withValues(alpha: 0.16),
           ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.025),
+              blurRadius: 10,
+              offset: const Offset(0, 3),
+            ),
+          ],
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(icon, color: color, size: 22),
-            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.11),
+                borderRadius: BorderRadius.circular(11),
+              ),
+              child: Icon(icon, color: color, size: 19),
+            ),
+            const SizedBox(height: 12),
             Text(
               '$value',
               style: const TextStyle(
@@ -592,7 +705,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
                 color: AppColors.secondaryText,
-                fontSize: 11,
+                fontSize: 10,
               ),
             ),
           ],
@@ -614,23 +727,22 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
             selectedFilter = value;
           });
         },
-        selectedColor: AppColors.primary.withValues(alpha: 0.14),
+        selectedColor: AppColors.primary.withValues(alpha: 0.13),
         backgroundColor: AppColors.card,
         labelStyle: TextStyle(
-          color: selected
-              ? AppColors.primary
-              : AppColors.secondaryText,
-          fontWeight: selected ? FontWeight.bold : FontWeight.normal,
+          color: selected ? AppColors.primary : AppColors.secondaryText,
+          fontWeight: selected ? FontWeight.bold : FontWeight.w500,
           fontSize: 12,
         ),
         side: BorderSide(
           color: selected
-              ? AppColors.primary
-              : Colors.grey.withValues(alpha: 0.2),
+              ? AppColors.primary.withValues(alpha: 0.6)
+              : Colors.grey.withValues(alpha: 0.16),
         ),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(20),
         ),
+        showCheckmark: false,
       ),
     );
   }
@@ -642,31 +754,36 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
     final isUpdating =
         userId != null && _updatingIds.contains(userId);
 
+    final color = roleColor(role);
+
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
         color: AppColors.card,
-        borderRadius: BorderRadius.circular(17),
+        borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: Colors.grey.withValues(alpha: 0.12),
+          color: Colors.grey.withValues(alpha: 0.10),
         ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.025),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
       child: Column(
         children: [
           Row(
             children: [
               CircleAvatar(
-                radius: 24,
-                backgroundColor:
-                roleColor(role).withValues(alpha: 0.12),
+                radius: 25,
+                backgroundColor: color.withValues(alpha: 0.12),
                 child: Icon(
-                  role == 'association'
-                      ? Icons.groups_outlined
-                      : role == 'admin'
-                      ? Icons.admin_panel_settings_outlined
-                      : Icons.person_outline,
-                  color: roleColor(role),
+                  roleIcon(role),
+                  color: color,
+                  size: 23,
                 ),
               ),
               const SizedBox(width: 12),
@@ -684,57 +801,44 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                         fontSize: 14,
                       ),
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 5),
                     Text(
                       (user['email'] ?? '-').toString(),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         color: AppColors.secondaryText,
-                        fontSize: 12,
+                        fontSize: 11,
                       ),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(width: 6),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 9,
-                  vertical: 5,
-                ),
-                decoration: BoxDecoration(
-                  color: (active ? AppColors.primary : AppColors.error)
-                      .withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  statusLabel(active),
-                  style: TextStyle(
-                    color: active ? AppColors.primary : AppColors.error,
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
+              const SizedBox(width: 7),
+              _statusBadge(active),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
+          Divider(
+            height: 1,
+            color: Colors.grey.withValues(alpha: 0.12),
+          ),
+          const SizedBox(height: 10),
           Row(
             children: [
               Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 10,
-                  vertical: 5,
+                  vertical: 6,
                 ),
                 decoration: BoxDecoration(
-                  color: roleColor(role).withValues(alpha: 0.10),
+                  color: color.withValues(alpha: 0.10),
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
                   roleLabel(role),
                   style: TextStyle(
-                    color: roleColor(role),
+                    color: color,
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
                   ),
@@ -745,47 +849,46 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                 onPressed: userId == null
                     ? null
                     : () => showUserDetails(userId),
-                icon: const Icon(Icons.visibility_outlined, size: 17),
+                icon: const Icon(
+                  Icons.visibility_outlined,
+                  size: 17,
+                ),
                 label: Text(
                   tr('Détails', 'Details', 'التفاصيل'),
+                  style: const TextStyle(fontSize: 12),
                 ),
                 style: TextButton.styleFrom(
                   foregroundColor: AppColors.primary,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
                 ),
               ),
               if (role != 'admin') ...[
-                const SizedBox(width: 4),
+                const SizedBox(width: 3),
                 isUpdating
                     ? const SizedBox(
-                  width: 22,
-                  height: 22,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: AppColors.primary,
-                  ),
-                )
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: AppColors.primary,
+                        ),
+                      )
                     : IconButton(
-                  tooltip: active
-                      ? tr(
-                    'Désactiver',
-                    'Disable',
-                    'تعطيل',
-                  )
-                      : tr(
-                    'Activer',
-                    'Activate',
-                    'تفعيل',
-                  ),
-                  onPressed: () => toggleUserStatus(user),
-                  icon: Icon(
-                    active
-                        ? Icons.block_outlined
-                        : Icons.check_circle_outline,
-                    color: active
-                        ? AppColors.error
-                        : AppColors.primary,
-                  ),
-                ),
+                        tooltip: active
+                            ? tr('Désactiver', 'Disable', 'تعطيل')
+                            : tr('Activer', 'Activate', 'تفعيل'),
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () => toggleUserStatus(user),
+                        icon: Icon(
+                          active
+                              ? Icons.block_outlined
+                              : Icons.check_circle_outline,
+                          color: active
+                              ? AppColors.error
+                              : AppColors.primary,
+                          size: 21,
+                        ),
+                      ),
               ],
             ],
           ),
@@ -797,8 +900,13 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
   Widget _buildPagination() {
     if (lastPage <= 1) return const SizedBox.shrink();
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 15),
+    return Container(
+      margin: const EdgeInsets.only(top: 8, bottom: 20),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: AppColors.card,
+        borderRadius: BorderRadius.circular(15),
+      ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
@@ -806,21 +914,26 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
             onPressed: currentPage > 1
                 ? () => loadUsers(page: currentPage - 1)
                 : null,
-            icon: const Icon(Icons.chevron_left),
+            icon: Icon(
+              isArabic ? Icons.chevron_right : Icons.chevron_left,
+            ),
             color: AppColors.primary,
           ),
           Text(
-            '$currentPage / $lastPage',
+            '${tr('Page', 'Page', 'الصفحة')} $currentPage / $lastPage',
             style: const TextStyle(
               color: AppColors.darkGreen,
               fontWeight: FontWeight.bold,
+              fontSize: 13,
             ),
           ),
           IconButton(
             onPressed: currentPage < lastPage
                 ? () => loadUsers(page: currentPage + 1)
                 : null,
-            icon: const Icon(Icons.chevron_right),
+            icon: Icon(
+              isArabic ? Icons.chevron_left : Icons.chevron_right,
+            ),
             color: AppColors.primary,
           ),
         ],
@@ -828,297 +941,478 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
     );
   }
 
+  Widget _buildHeader() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(20, 22, 20, 25),
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          colors: [
+            AppColors.primary,
+            AppColors.darkGreen,
+          ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.only(
+          bottomLeft: Radius.circular(25),
+          bottomRight: Radius.circular(25),
+        ),
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.15),
+              borderRadius: BorderRadius.circular(15),
+            ),
+            child: const Icon(
+              Icons.manage_accounts_outlined,
+              color: Colors.white,
+              size: 27,
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  tr(
+                    'Gestion des utilisateurs',
+                    'User management',
+                    'إدارة المستخدمين',
+                  ),
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 19,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 5),
+                Text(
+                  tr(
+                    'Gérez les comptes et les accès.',
+                    'Manage accounts and access.',
+                    'إدارة الحسابات والصلاحيات.',
+                  ),
+                  style: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.82),
+                    fontSize: 11,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            onPressed: isLoading
+                ? null
+                : () => loadUsers(page: currentPage),
+            tooltip: tr('Actualiser', 'Refresh', 'تحديث'),
+            icon: const Icon(
+              Icons.refresh_rounded,
+              color: Colors.white,
+              size: 23,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSearchField() {
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.card,
+        borderRadius: BorderRadius.circular(15),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.025),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: TextField(
+        controller: _searchController,
+        onChanged: (value) {
+          setState(() {
+            searchQuery = value;
+          });
+        },
+        style: const TextStyle(
+          color: AppColors.darkGreen,
+          fontSize: 13,
+        ),
+        decoration: InputDecoration(
+          hintText: tr(
+            'Rechercher un utilisateur...',
+            'Search for a user...',
+            'البحث عن مستخدم...',
+          ),
+          hintStyle: const TextStyle(
+            color: AppColors.secondaryText,
+            fontSize: 12,
+          ),
+          prefixIcon: const Icon(
+            Icons.search,
+            color: AppColors.primary,
+          ),
+          suffixIcon: searchQuery.isNotEmpty
+              ? IconButton(
+                  onPressed: () {
+                    _searchController.clear();
+                    setState(() {
+                      searchQuery = '';
+                    });
+                  },
+                  icon: const Icon(Icons.close),
+                )
+              : null,
+          filled: true,
+          fillColor: Colors.transparent,
+          contentPadding: const EdgeInsets.symmetric(vertical: 15),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(15),
+            borderSide: BorderSide.none,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEmptyState() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 38),
+      child: Column(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(19),
+            decoration: BoxDecoration(
+              color: AppColors.primary.withValues(alpha: 0.08),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.people_outline,
+              size: 36,
+              color: AppColors.primary,
+            ),
+          ),
+          const SizedBox(height: 13),
+          Text(
+            tr(
+              'Aucun utilisateur trouvé.',
+              'No users found.',
+              'لم يتم العثور على مستخدمين.',
+            ),
+            style: const TextStyle(
+              color: AppColors.secondaryText,
+              fontWeight: FontWeight.w500,
+              fontSize: 13,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildErrorState() {
+    return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.all(24),
+      children: [
+        const SizedBox(height: 100),
+        const Icon(
+          Icons.error_outline,
+          size: 50,
+          color: AppColors.error,
+        ),
+        const SizedBox(height: 15),
+        Center(
+          child: Text(
+            errorMessage!,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: AppColors.secondaryText,
+            ),
+          ),
+        ),
+        const SizedBox(height: 15),
+        Center(
+          child: ElevatedButton.icon(
+            onPressed: () => loadUsers(page: currentPage),
+            icon: const Icon(Icons.refresh),
+            label: Text(
+              tr('Réessayer', 'Retry', 'إعادة المحاولة'),
+            ),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primary,
+              foregroundColor: Colors.white,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final visibleUsers = filteredUsers;
 
-    final activeCount =
-        users.where((user) => isActive(user)).length;
+    final activeCount = users.where(isActive).length;
     final disabledCount = users.length - activeCount;
 
     final volunteerCount = users
         .where((user) => user['role'] == 'volunteer')
         .length;
 
-    return Directionality(
-      textDirection: textDirection,
-      child: Scaffold(
-        backgroundColor: AppColors.background,
-        body: SafeArea(
-          child: RefreshIndicator(
-            color: AppColors.primary,
-            onRefresh: () => loadUsers(page: currentPage),
-            child: isLoading && users.isEmpty
-                ? const Center(
-              child: CircularProgressIndicator(
-                color: AppColors.primary,
-              ),
-            )
-                : errorMessage != null && users.isEmpty
-                ? ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.all(24),
-              children: [
-                const SizedBox(height: 100),
-                const Icon(
-                  Icons.error_outline,
-                  size: 50,
-                  color: AppColors.error,
-                ),
-                const SizedBox(height: 15),
-                Center(
-                  child: Text(
-                    errorMessage!,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: AppColors.secondaryText,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 15),
-                Center(
-                  child: ElevatedButton.icon(
-                    onPressed: () => loadUsers(page: currentPage),
-                    icon: const Icon(Icons.refresh),
-                    label: Text(
-                      tr('Réessayer', 'Retry', 'إعادة المحاولة'),
-                    ),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                      foregroundColor: Colors.white,
-                    ),
-                  ),
-                ),
-              ],
-            )
-                : ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.all(16),
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        tr(
-                          'Gestion des utilisateurs',
-                          'User management',
-                          'إدارة المستخدمين',
-                        ),
-                        style: const TextStyle(
-                          color: AppColors.darkGreen,
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                    IconButton(
-                      onPressed: isLoading
-                          ? null
-                          : () => loadUsers(page: currentPage),
-                      icon: const Icon(
-                        Icons.refresh,
+    return Theme(
+      data: Theme.of(context).copyWith(
+        textTheme: Theme.of(context).textTheme.apply(
+              fontFamily: fontFamily,
+            ),
+        primaryTextTheme: Theme.of(context).primaryTextTheme.apply(
+              fontFamily: fontFamily,
+            ),
+      ),
+      child: Directionality(
+        textDirection: textDirection,
+        child: Scaffold(
+          backgroundColor: AppColors.background,
+          body: SafeArea(
+            child: RefreshIndicator(
+              color: AppColors.primary,
+              onRefresh: () => loadUsers(page: currentPage),
+              child: isLoading && users.isEmpty
+                  ? const Center(
+                      child: CircularProgressIndicator(
                         color: AppColors.primary,
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 5),
-                Text(
-                  tr(
-                    '$totalUsers utilisateurs au total',
-                    '$totalUsers users in total',
-                    '$totalUsers مستخدم إجمالاً',
-                  ),
-                  style: const TextStyle(
-                    color: AppColors.secondaryText,
-                    fontSize: 12,
-                  ),
-                ),
-                const SizedBox(height: 18),
-
-                Row(
-                  children: [
-                    _statCard(
-                      tr('Actifs', 'Active', 'نشط'),
-                      activeCount,
-                      Icons.check_circle_outline,
-                      AppColors.primary,
-                    ),
-                    const SizedBox(width: 10),
-                    _statCard(
-                      tr('Désactivés', 'Disabled', 'معطل'),
-                      disabledCount,
-                      Icons.block_outlined,
-                      AppColors.error,
-                    ),
-                    const SizedBox(width: 10),
-                    _statCard(
-                      tr('Bénévoles', 'Volunteers', 'متطوعون'),
-                      volunteerCount,
-                      Icons.volunteer_activism_outlined,
-                      AppColors.accent,
-                    ),
-                  ],
-                ),
-
-                const SizedBox(height: 10),
-                Text(
-                  tr(
-                    'Statistiques de la page actuelle',
-                    'Statistics for the current page',
-                    'إحصائيات الصفحة الحالية',
-                  ),
-                  style: const TextStyle(
-                    color: AppColors.secondaryText,
-                    fontSize: 10,
-                  ),
-                ),
-                const SizedBox(height: 20),
-
-                TextField(
-                  controller: _searchController,
-                  onChanged: (value) {
-                    setState(() {
-                      searchQuery = value;
-                    });
-                  },
-                  decoration: InputDecoration(
-                    hintText: tr(
-                      'Rechercher un utilisateur...',
-                      'Search for a user...',
-                      'البحث عن مستخدم...',
-                    ),
-                    prefixIcon: const Icon(
-                      Icons.search,
-                      color: AppColors.secondaryText,
-                    ),
-                    suffixIcon: searchQuery.isNotEmpty
-                        ? IconButton(
-                      onPressed: () {
-                        _searchController.clear();
-                        setState(() {
-                          searchQuery = '';
-                        });
-                      },
-                      icon: const Icon(Icons.close),
                     )
-                        : null,
-                    filled: true,
-                    fillColor: AppColors.card,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: BorderSide.none,
-                    ),
-                  ),
-                ),
-
-                const SizedBox(height: 14),
-
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      _filterChip(
-                        'all',
-                        tr('Tous', 'All', 'الكل'),
-                      ),
-                      _filterChip(
-                        'volunteer',
-                        tr('Bénévoles', 'Volunteers', 'المتطوعون'),
-                      ),
-                      _filterChip(
-                        'association',
-                        tr('Associations', 'Associations', 'الجمعيات'),
-                      ),
-                      _filterChip(
-                        'active',
-                        tr('Actifs', 'Active', 'النشطون'),
-                      ),
-                      _filterChip(
-                        'disabled',
-                        tr('Désactivés', 'Disabled', 'المعطلون'),
-                      ),
-                    ],
-                  ),
-                ),
-
-                const SizedBox(height: 18),
-
-                if (isLoading)
-                  const LinearProgressIndicator(
-                    color: AppColors.primary,
-                  ),
-
-                if (errorMessage != null)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: Text(
-                      errorMessage!,
-                      style: const TextStyle(
-                        color: AppColors.error,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ),
-
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        tr(
-                          'Liste des utilisateurs',
-                          'Users list',
-                          'قائمة المستخدمين',
+                  : errorMessage != null && users.isEmpty
+                      ? _buildErrorState()
+                      : ListView(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          padding: EdgeInsets.zero,
+                          children: [
+                            _buildHeader(),
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(
+                                16,
+                                20,
+                                16,
+                                16,
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          tr(
+                                            'Vue d’ensemble',
+                                            'Overview',
+                                            'نظرة عامة',
+                                          ),
+                                          style: const TextStyle(
+                                            color: AppColors.darkGreen,
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                      ),
+                                      Text(
+                                        '$totalUsers ${tr('utilisateurs', 'users', 'مستخدم')}',
+                                        style: const TextStyle(
+                                          color: AppColors.secondaryText,
+                                          fontSize: 11,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 13),
+                                  Row(
+                                    children: [
+                                      _statCard(
+                                        tr('Actifs', 'Active', 'نشطون'),
+                                        activeCount,
+                                        Icons.check_circle_outline,
+                                        AppColors.primary,
+                                      ),
+                                      const SizedBox(width: 9),
+                                      _statCard(
+                                        tr('Désactivés', 'Disabled', 'معطلون'),
+                                        disabledCount,
+                                        Icons.block_outlined,
+                                        AppColors.error,
+                                      ),
+                                      const SizedBox(width: 9),
+                                      _statCard(
+                                        tr('Bénévoles', 'Volunteers', 'متطوعون'),
+                                        volunteerCount,
+                                        Icons.volunteer_activism_outlined,
+                                        AppColors.accent,
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 10),
+                                  Text(
+                                    tr(
+                                      'Statistiques de la page actuelle',
+                                      'Statistics for the current page',
+                                      'إحصائيات الصفحة الحالية',
+                                    ),
+                                    style: const TextStyle(
+                                      color: AppColors.secondaryText,
+                                      fontSize: 10,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 23),
+                                  Text(
+                                    tr(
+                                      'Rechercher',
+                                      'Search',
+                                      'بحث',
+                                    ),
+                                    style: const TextStyle(
+                                      color: AppColors.darkGreen,
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 10),
+                                  _buildSearchField(),
+                                  const SizedBox(height: 20),
+                                  Text(
+                                    tr(
+                                      'Filtrer par',
+                                      'Filter by',
+                                      'تصفية حسب',
+                                    ),
+                                    style: const TextStyle(
+                                      color: AppColors.darkGreen,
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 10),
+                                  SingleChildScrollView(
+                                    scrollDirection: Axis.horizontal,
+                                    child: Row(
+                                      children: [
+                                        _filterChip(
+                                          'all',
+                                          tr('Tous', 'All', 'الكل'),
+                                        ),
+                                        _filterChip(
+                                          'volunteer',
+                                          tr(
+                                            'Bénévoles',
+                                            'Volunteers',
+                                            'المتطوعون',
+                                          ),
+                                        ),
+                                        _filterChip(
+                                          'association',
+                                          tr(
+                                            'Associations',
+                                            'Associations',
+                                            'الجمعيات',
+                                          ),
+                                        ),
+                                        _filterChip(
+                                          'active',
+                                          tr(
+                                            'Actifs',
+                                            'Active',
+                                            'النشطون',
+                                          ),
+                                        ),
+                                        _filterChip(
+                                          'disabled',
+                                          tr(
+                                            'Désactivés',
+                                            'Disabled',
+                                            'المعطلون',
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(height: 22),
+                                  if (isLoading)
+                                    const Padding(
+                                      padding: EdgeInsets.only(bottom: 12),
+                                      child: LinearProgressIndicator(
+                                        color: AppColors.primary,
+                                        minHeight: 2,
+                                      ),
+                                    ),
+                                  if (errorMessage != null)
+                                    Padding(
+                                      padding: const EdgeInsets.only(
+                                        bottom: 12,
+                                      ),
+                                      child: Text(
+                                        errorMessage!,
+                                        style: const TextStyle(
+                                          color: AppColors.error,
+                                          fontSize: 12,
+                                        ),
+                                      ),
+                                    ),
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          tr(
+                                            'Liste des utilisateurs',
+                                            'Users list',
+                                            'قائمة المستخدمين',
+                                          ),
+                                          style: const TextStyle(
+                                            color: AppColors.darkGreen,
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 16,
+                                          ),
+                                        ),
+                                      ),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 11,
+                                          vertical: 5,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: AppColors.primary.withValues(
+                                            alpha: 0.10,
+                                          ),
+                                          borderRadius:
+                                              BorderRadius.circular(20),
+                                        ),
+                                        child: Text(
+                                          '${visibleUsers.length}',
+                                          style: const TextStyle(
+                                            color: AppColors.primary,
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 12,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 13),
+                                  if (visibleUsers.isEmpty)
+                                    _buildEmptyState()
+                                  else
+                                    ...visibleUsers.map(_userCard),
+                                  _buildPagination(),
+                                ],
+                              ),
+                            ),
+                          ],
                         ),
-                        style: const TextStyle(
-                          color: AppColors.darkGreen,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
-                        ),
-                      ),
-                    ),
-                    Text(
-                      '${visibleUsers.length}',
-                      style: const TextStyle(
-                        color: AppColors.secondaryText,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-
-                if (visibleUsers.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      vertical: 35,
-                    ),
-                    child: Column(
-                      children: [
-                        const Icon(
-                          Icons.people_outline,
-                          size: 48,
-                          color: AppColors.secondaryText,
-                        ),
-                        const SizedBox(height: 10),
-                        Text(
-                          tr(
-                            'Aucun utilisateur trouvé.',
-                            'No users found.',
-                            'لم يتم العثور على مستخدمين.',
-                          ),
-                          style: const TextStyle(
-                            color: AppColors.secondaryText,
-                          ),
-                        ),
-                      ],
-                    ),
-                  )
-                else
-                  ...visibleUsers.map(_userCard),
-
-                _buildPagination(),
-              ],
             ),
           ),
         ),

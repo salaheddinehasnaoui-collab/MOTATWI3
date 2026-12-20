@@ -1,15 +1,16 @@
-
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
 class ApiService {
   // Android Emulator: 10.0.2.2
+  // Physical Android phone: PC IPv4 address
   // Chrome / Windows: 127.0.0.1
-  // يمكن تغيير العنوان باستعمال --dart-define=API_BASE_URL=...
+
   static const String baseUrl = String.fromEnvironment(
     'API_BASE_URL',
-    defaultValue: 'http://10.0.2.2:8000/api',
+    defaultValue: 'http://172.20.10.2:8000/api',
   );
 
   static const Duration requestTimeout = Duration(seconds: 30);
@@ -17,11 +18,11 @@ class ApiService {
   static String? token;
 
   static Map<String, String> get headers => {
-    'Accept': 'application/json',
-    'Content-Type': 'application/json',
-    if (token != null && token!.isNotEmpty)
-      'Authorization': 'Bearer $token',
-  };
+        'Accept': 'application/json',
+        'Content-Type': 'application/json',
+        if (token != null && token!.isNotEmpty)
+          'Authorization': 'Bearer $token',
+      };
 
   static Uri _buildUri(String endpoint) {
     final cleanBaseUrl = baseUrl.replaceAll(RegExp(r'/+$'), '');
@@ -34,10 +35,7 @@ class ApiService {
   static Future<Map<String, dynamic>> get(String endpoint) async {
     try {
       final response = await http
-          .get(
-        _buildUri(endpoint),
-        headers: headers,
-      )
+          .get(_buildUri(endpoint), headers: headers)
           .timeout(requestTimeout);
 
       return _handleResponse(response);
@@ -46,34 +44,23 @@ class ApiService {
     }
   }
 
-  // POST
+  // POST JSON
   static Future<Map<String, dynamic>> post(
-      String endpoint,
-      Map<String, dynamic> body,
-      ) async {
+    String endpoint,
+    Map<String, dynamic> body,
+  ) async {
     try {
       final response = await http
           .post(
-        _buildUri(endpoint),
-        headers: headers,
-        body: jsonEncode(body),
-      )
+            _buildUri(endpoint),
+            headers: headers,
+            body: jsonEncode(body),
+          )
           .timeout(requestTimeout);
 
       final result = _handleResponse(response);
 
-      if (result['success'] == true) {
-        final data = result['data'];
-
-        if (data is Map) {
-          final receivedToken =
-              data['token'] ?? data['access_token'];
-
-          if (receivedToken != null) {
-            token = receivedToken.toString();
-          }
-        }
-      }
+      _updateToken(result);
 
       return result;
     } catch (e) {
@@ -81,36 +68,107 @@ class ApiService {
     }
   }
 
-  // PUT
+  // PUT JSON
   static Future<Map<String, dynamic>> put(
-      String endpoint,
-      Map<String, dynamic> body,
-      ) async {
+    String endpoint,
+    Map<String, dynamic> body,
+  ) async {
     try {
       final response = await http
           .put(
-        _buildUri(endpoint),
-        headers: headers,
-        body: jsonEncode(body),
-      )
+            _buildUri(endpoint),
+            headers: headers,
+            body: jsonEncode(body),
+          )
           .timeout(requestTimeout);
 
       return _handleResponse(response);
+    } catch (e) {
+      return _connectionError();
+    }
+  }
+
+  // POST / PUT WITH IMAGE
+  //
+  // For Laravel file uploads:
+  // - POST: sends a normal multipart request.
+  // - PUT: sends POST with _method=PUT.
+  //
+  // fileField is normally "image".
+  static Future<Map<String, dynamic>> uploadFile(
+    String endpoint,
+    Map<String, dynamic> body,
+    String filePath, {
+    String fileField = 'image',
+    String method = 'POST',
+  }) async {
+    try {
+      final file = File(filePath);
+
+      if (!await file.exists()) {
+        return {
+          'success': false,
+          'message': 'Le fichier sélectionné est introuvable.',
+        };
+      }
+
+      final normalizedMethod = method.toUpperCase();
+
+      final request = http.MultipartRequest(
+        'POST',
+        _buildUri(endpoint),
+      );
+
+      request.headers.addAll({
+        'Accept': 'application/json',
+        if (token != null && token!.isNotEmpty)
+          'Authorization': 'Bearer $token',
+      });
+
+      // Laravel supports method spoofing for multipart uploads.
+      if (normalizedMethod == 'PUT' ||
+          normalizedMethod == 'PATCH') {
+        request.fields['_method'] = normalizedMethod;
+      }
+
+      // Convert all body values to strings.
+      body.forEach((key, value) {
+        if (value != null) {
+          request.fields[key] = value.toString();
+        }
+      });
+
+      // Attach the selected image.
+      request.files.add(
+        await http.MultipartFile.fromPath(
+          fileField,
+          filePath,
+        ),
+      );
+
+      final streamedResponse = await request
+          .send()
+          .timeout(requestTimeout);
+
+      final response = await http.Response.fromStream(
+        streamedResponse,
+      );
+
+      final result = _handleResponse(response);
+
+      _updateToken(result);
+
+      return result;
     } catch (e) {
       return _connectionError();
     }
   }
 
   // DELETE
-  static Future<Map<String, dynamic>> delete(
-      String endpoint,
-      ) async {
+  static Future<Map<String, dynamic>> delete(String endpoint) async {
     try {
       final response = await http
-          .delete(
-        _buildUri(endpoint),
-        headers: headers,
-      )
+          .delete(_buildUri(endpoint), headers: headers)
           .timeout(requestTimeout);
 
       return _handleResponse(response);
@@ -119,7 +177,21 @@ class ApiService {
     }
   }
 
-  // معالجة أخطاء الاتصال
+  // Update token if the server returns one.
+  static void _updateToken(Map<String, dynamic> result) {
+    if (result['success'] != true) return;
+
+    final data = result['data'];
+
+    if (data is Map) {
+      final receivedToken = data['token'] ?? data['access_token'];
+
+      if (receivedToken != null) {
+        token = receivedToken.toString();
+      }
+    }
+  }
+
   static Map<String, dynamic> _connectionError() {
     return {
       'success': false,
@@ -127,11 +199,7 @@ class ApiService {
     };
   }
 
-  // Traitement des réponses Laravel
-  static Map<String, dynamic> _handleResponse(
-      http.Response response,
-      ) {
-    // بعض الطلبات يمكن أن ترجع بدون محتوى (204).
+  static Map<String, dynamic> _handleResponse(http.Response response) {
     if (response.body.trim().isEmpty) {
       if (response.statusCode >= 200 &&
           response.statusCode < 300) {

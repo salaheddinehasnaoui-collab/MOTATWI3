@@ -72,60 +72,75 @@ class _AssociationDashboardScreenState
     return Theme(
       data: Theme.of(context).copyWith(
         textTheme: Theme.of(context).textTheme.apply(
-          fontFamily: widget.selectedLanguage == 'العربية' ? 'Cairo' : 'Inter',
+          fontFamily: isArabic ? 'Cairo' : 'Inter',
         ),
         primaryTextTheme: Theme.of(context).primaryTextTheme.apply(
-          fontFamily: widget.selectedLanguage == 'العربية' ? 'Cairo' : 'Inter',
+          fontFamily: isArabic ? 'Cairo' : 'Inter',
         ),
       ),
       child: Directionality(
-      textDirection: isArabic ? TextDirection.rtl : TextDirection.ltr,
-      child: Scaffold(
-        backgroundColor: AppColors.background,
-        body: IndexedStack(
-          index: selectedIndex,
-          children: pages,
-        ),
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: selectedIndex,
-          onDestinationSelected: navigateTo,
-          backgroundColor: Colors.white,
-          indicatorColor: AppColors.primary.withValues(alpha: 0.12),
-          destinations: [
-            NavigationDestination(
-              icon: const Icon(Icons.dashboard_outlined),
-              selectedIcon: const Icon(Icons.dashboard),
-              label: tr('Accueil', 'Home', 'الرئيسية'),
+        textDirection:
+            isArabic ? TextDirection.rtl : TextDirection.ltr,
+        child: Scaffold(
+          backgroundColor: AppColors.background,
+          body: IndexedStack(
+            index: selectedIndex,
+            children: pages,
+          ),
+          bottomNavigationBar: NavigationBar(
+            elevation: 8,
+            shadowColor: AppColors.primaryDark.withValues(alpha: 0.08),
+            surfaceTintColor: Colors.transparent,
+            height: 76,
+            labelBehavior:
+                NavigationDestinationLabelBehavior.alwaysShow,
+            indicatorShape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
             ),
-            NavigationDestination(
-              icon: const Icon(Icons.event_outlined),
-              selectedIcon: const Icon(Icons.event),
-              label: tr('Activités', 'Activities', 'الأنشطة'),
-            ),
-            NavigationDestination(
-              icon: const Icon(Icons.assignment_outlined),
-              selectedIcon: const Icon(Icons.assignment),
-              label: tr('Candidatures', 'Applications', 'الترشيحات'),
-            ),
-            NavigationDestination(
-              icon: const Icon(Icons.chat_bubble_outline),
-              selectedIcon: const Icon(Icons.chat_bubble),
-              label: tr('Messages', 'Messages', 'الرسائل'),
-            ),
-            NavigationDestination(
-              icon: const Icon(Icons.person_outline),
-              selectedIcon: const Icon(Icons.person),
-              label: tr('Profil', 'Profile', 'الملف الشخصي'),
-            ),
-            NavigationDestination(
-              icon: const Icon(Icons.qr_code_scanner_outlined),
-              selectedIcon: const Icon(Icons.qr_code_scanner),
-              label: tr('Présence', 'Attendance', 'الحضور'),
-            ),
-          ],
+            selectedIndex: selectedIndex,
+            onDestinationSelected: navigateTo,
+            backgroundColor: Colors.white,
+            indicatorColor:
+                AppColors.primary.withValues(alpha: 0.12),
+            destinations: [
+              NavigationDestination(
+                icon: const Icon(Icons.home_outlined),
+                selectedIcon: const Icon(Icons.home_rounded),
+                label: tr('Accueil', 'Home', 'الرئيسية'),
+              ),
+              NavigationDestination(
+                icon: const Icon(Icons.event_outlined),
+                selectedIcon: const Icon(Icons.event),
+                label: tr('Activités', 'Activities', 'الأنشطة'),
+              ),
+              NavigationDestination(
+                icon: const Icon(Icons.assignment_outlined),
+                selectedIcon: const Icon(Icons.assignment),
+                label: tr(
+                  'Candidatures',
+                  'Applications',
+                  'الترشيحات',
+                ),
+              ),
+              NavigationDestination(
+                icon: const Icon(Icons.chat_bubble_outline),
+                selectedIcon: const Icon(Icons.chat_bubble),
+                label: tr('Messages', 'Messages', 'الرسائل'),
+              ),
+              NavigationDestination(
+                icon: const Icon(Icons.person_outline),
+                selectedIcon: const Icon(Icons.person),
+                label: tr('Profil', 'Profile', 'الملف الشخصي'),
+              ),
+              NavigationDestination(
+                icon: const Icon(Icons.qr_code_scanner_outlined),
+                selectedIcon: const Icon(Icons.qr_code_scanner),
+                label: tr('Présence', 'Attendance', 'الحضور'),
+              ),
+            ],
+          ),
         ),
       ),
-    ),
     );
   }
 }
@@ -161,8 +176,6 @@ class _AssociationHomeContentState
   int acceptedCount = 0;
   int unreadNotifications = 0;
 
-  bool get isArabic => widget.selectedLanguage == 'العربية';
-
   String tr(String fr, String en, String ar) {
     switch (widget.selectedLanguage) {
       case 'English':
@@ -181,9 +194,9 @@ class _AssociationHomeContentState
   }
 
   List<Map<String, dynamic>> extractList(
-      dynamic data,
-      String key,
-      ) {
+    dynamic data,
+    String key,
+  ) {
     dynamic result;
 
     if (data is Map) {
@@ -318,8 +331,8 @@ class _AssociationHomeContentState
 
         if (data is Map && data['accepted_count'] != null) {
           acceptedCount = int.tryParse(
-            data['accepted_count'].toString(),
-          ) ??
+                data['accepted_count'].toString(),
+              ) ??
               acceptedCount;
         }
       }
@@ -438,227 +451,325 @@ class _AssociationHomeContentState
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-          elevation: 0,
-          scrolledUnderElevation: 0,
-          foregroundColor: Colors.white,
-        backgroundColor: AppColors.primary,
-        title: Text(
-          tr(
-            'Dashboard Association',
-            'Association Dashboard',
-            'لوحة تحكم الجمعية',
-          ),
-          style: const TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        actions: [
-          Stack(
-            alignment: Alignment.center,
-            children: [
-              IconButton(
-                onPressed: () => widget.onNavigate(3),
-                icon: const Icon(
-                  Icons.notifications_none,
-                  color: Colors.white,
-                ),
-              ),
-              if (unreadNotifications > 0)
-                Positioned(
-                  right: 8,
-                  top: 8,
-                  child: Container(
-                    padding: const EdgeInsets.all(4),
-                    decoration: const BoxDecoration(
-                      color: AppColors.error,
-                      shape: BoxShape.circle,
+      body: Column(
+        children: [
+          dashboardHeader(),
+          Expanded(
+            child: isLoading
+                ? const Center(
+                    child: CircularProgressIndicator(
+                      color: AppColors.primary,
                     ),
-                    constraints: const BoxConstraints(
-                      minWidth: 17,
-                      minHeight: 17,
-                    ),
-                    child: Text(
-                      unreadNotifications > 9
-                          ? '9+'
-                          : unreadNotifications.toString(),
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 9,
-                        fontWeight: FontWeight.bold,
+                  )
+                : RefreshIndicator(
+                    color: AppColors.primary,
+                    onRefresh: loadDashboard,
+                    child: SingleChildScrollView(
+                      physics:
+                          const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.fromLTRB(
+                        20,
+                        22,
+                        20,
+                        30,
+                      ),
+                      child: Column(
+                        crossAxisAlignment:
+                            CrossAxisAlignment.start,
+                        children: [
+                          verificationCard(),
+                          const SizedBox(height: 27),
+
+                          sectionTitle(
+                            tr(
+                              'Vue d’ensemble',
+                              'Overview',
+                              'نظرة عامة',
+                            ),
+                          ),
+                          const SizedBox(height: 15),
+
+                          GridView.count(
+                            crossAxisCount: 2,
+                            shrinkWrap: true,
+                            physics:
+                                const NeverScrollableScrollPhysics(),
+                            crossAxisSpacing: 13,
+                            mainAxisSpacing: 13,
+                            childAspectRatio: 1.25,
+                            children: [
+                              AssociationStatCard(
+                                title: tr(
+                                  'Activités',
+                                  'Activities',
+                                  'الأنشطة',
+                                ),
+                                value: activitiesCount.toString(),
+                                icon: Icons.event_outlined,
+                              ),
+                              AssociationStatCard(
+                                title: tr(
+                                  'Candidatures',
+                                  'Applications',
+                                  'الترشيحات',
+                                ),
+                                value: applicationsCount.toString(),
+                                icon: Icons.assignment_outlined,
+                              ),
+                              AssociationStatCard(
+                                title: tr(
+                                  'Bénévoles acceptés',
+                                  'Accepted volunteers',
+                                  'المتطوعون المقبولون',
+                                ),
+                                value: acceptedCount.toString(),
+                                icon: Icons.people_outline,
+                              ),
+                              AssociationStatCard(
+                                title: tr(
+                                  'Heures de bénévolat',
+                                  'Volunteering hours',
+                                  'ساعات التطوع',
+                                ),
+                                value: '—',
+                                icon: Icons.access_time,
+                              ),
+                            ],
+                          ),
+
+                          const SizedBox(height: 28),
+
+                          sectionTitle(
+                            tr(
+                              'Actions rapides',
+                              'Quick actions',
+                              'إجراءات سريعة',
+                            ),
+                          ),
+                          const SizedBox(height: 15),
+
+                          quickAction(
+                            icon: Icons.add_circle_outline,
+                            title: tr(
+                              'Gérer les activités',
+                              'Manage activities',
+                              'إدارة الأنشطة',
+                            ),
+                            description: tr(
+                              'Créer et consulter vos activités',
+                              'Create and view your activities',
+                              'إنشاء أنشطتك والاطلاع عليها',
+                            ),
+                            onTap: () => widget.onNavigate(1),
+                          ),
+
+                          quickAction(
+                            icon: Icons.assignment_outlined,
+                            title: tr(
+                              'Consulter les candidatures',
+                              'View applications',
+                              'عرض الترشيحات',
+                            ),
+                            description: tr(
+                              'Accepter ou refuser les bénévoles',
+                              'Accept or reject volunteers',
+                              'قبول أو رفض المتطوعين',
+                            ),
+                            onTap: () => widget.onNavigate(2),
+                          ),
+
+                          quickAction(
+                            icon: Icons.chat_outlined,
+                            title: tr(
+                              'Messages',
+                              'Messages',
+                              'الرسائل',
+                            ),
+                            description: tr(
+                              'Communiquer avec les bénévoles',
+                              'Communicate with volunteers',
+                              'التواصل مع المتطوعين',
+                            ),
+                            onTap: () => widget.onNavigate(3),
+                          ),
+
+                          quickAction(
+                            icon: Icons.qr_code_scanner,
+                            title: tr(
+                              'Gérer les présences',
+                              'Manage attendance',
+                              'تدبير الحضور',
+                            ),
+                            description: tr(
+                              'Scanner les QR codes et valider les heures',
+                              'Scan QR codes and validate volunteering hours',
+                              'مسح رموز QR والمصادقة على ساعات التطوع',
+                            ),
+                            onTap: () => widget.onNavigate(5),
+                          ),
+
+                          quickAction(
+                            icon: Icons.person_outline,
+                            title: tr(
+                              'Mon profil',
+                              'My profile',
+                              'ملفي الشخصي',
+                            ),
+                            description: tr(
+                              'Gérer les informations de votre association',
+                              'Manage your association information',
+                              'إدارة معلومات جمعيتك',
+                            ),
+                            onTap: () => widget.onNavigate(4),
+                          ),
+                        ],
                       ),
                     ),
                   ),
-                ),
-            ],
           ),
         ],
       ),
-      body: isLoading
-          ? const Center(
-        child: CircularProgressIndicator(
-          color: AppColors.primary,
+    );
+  }
+
+  // ==========================================================
+  // HEADER - SAME VISUAL IDENTITY AS VOLUNTEER
+  // ==========================================================
+
+  Widget dashboardHeader() {
+    return Container(
+      width: double.infinity,
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Color(0xFF237A57),
+            Color(0xFF18563D),
+          ],
         ),
-      )
-          : RefreshIndicator(
-        color: AppColors.primary,
-        onRefresh: loadDashboard,
-        child: SingleChildScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(20),
+        borderRadius: BorderRadius.only(
+          bottomLeft: Radius.circular(25),
+          bottomRight: Radius.circular(25),
+        ),
+      ),
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(22, 15, 22, 25),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              welcomeCard(),
-              const SizedBox(height: 20),
-              verificationCard(),
-              const SizedBox(height: 25),
-              Text(
-                tr(
-                  'Vue d’ensemble',
-                  'Overview',
-                  'نظرة عامة',
-                ),
-                style: const TextStyle(
-                  fontSize: 19,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.darkGreen,
-                ),
-              ),
-              const SizedBox(height: 15),
-              GridView.count(
-                crossAxisCount: 2,
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                crossAxisSpacing: 12,
-                mainAxisSpacing: 12,
-                childAspectRatio: 1.25,
+              Row(
                 children: [
-                  AssociationStatCard(
-                    title: tr(
-                      'Activités',
-                      'Activities',
-                      'الأنشطة',
+                  Container(
+                    width: 43,
+                    height: 43,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(14),
                     ),
-                    value: activitiesCount.toString(),
-                    icon: Icons.event_outlined,
+                    child: const Icon(
+                      Icons.volunteer_activism,
+                      color: Colors.white,
+                      size: 24,
+                    ),
                   ),
-                  AssociationStatCard(
-                    title: tr(
-                      'Candidatures',
-                      'Applications',
-                      'الترشيحات',
+                  const SizedBox(width: 12),
+                  const Expanded(
+                    child: Text(
+                      'MOTATWI3',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 19,
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: 0.5,
+                      ),
                     ),
-                    value: applicationsCount.toString(),
-                    icon: Icons.assignment_outlined,
                   ),
-                  AssociationStatCard(
-                    title: tr(
-                      'Bénévoles acceptés',
-                      'Accepted volunteers',
-                      'المتطوعون المقبولون',
-                    ),
-                    value: acceptedCount.toString(),
-                    icon: Icons.people_outline,
-                  ),
-                  AssociationStatCard(
-                    title: tr(
-                      'Heures de bénévolat',
-                      'Volunteering hours',
-                      'ساعات التطوع',
-                    ),
-                    value: '—',
-                    icon: Icons.access_time,
+                  Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      IconButton(
+                        onPressed: () => widget.onNavigate(3),
+                        icon: const Icon(
+                          Icons.notifications_none_rounded,
+                          color: Colors.white,
+                          size: 27,
+                        ),
+                      ),
+                      if (unreadNotifications > 0)
+                        Positioned(
+                          top: 5,
+                          right: 5,
+                          child: Container(
+                            padding: const EdgeInsets.all(4),
+                            constraints: const BoxConstraints(
+                              minWidth: 17,
+                              minHeight: 17,
+                            ),
+                            decoration: const BoxDecoration(
+                              color: AppColors.error,
+                              shape: BoxShape.circle,
+                            ),
+                            child: Text(
+                              unreadNotifications > 9
+                                  ? '9+'
+                                  : unreadNotifications.toString(),
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 9,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
                 ],
               ),
-              const SizedBox(height: 25),
+              const SizedBox(height: 20),
               Text(
                 tr(
-                  'Actions rapides',
-                  'Quick actions',
-                  'إجراءات سريعة',
+                  'Bienvenue 👋',
+                  'Welcome 👋',
+                  'مرحبا بك 👋',
                 ),
+                style: TextStyle(
+                  color: Colors.white.withValues(alpha: 0.85),
+                  fontSize: 14,
+                ),
+              ),
+              const SizedBox(height: 5),
+              Text(
+                associationName == 'Mon association'
+                    ? tr(
+                        'Espace Association',
+                        'Association Space',
+                        'فضاء الجمعية',
+                      )
+                    : associationName,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
-                  fontSize: 19,
+                  color: Colors.white,
+                  fontSize: 23,
                   fontWeight: FontWeight.bold,
-                  color: AppColors.darkGreen,
                 ),
               ),
-              const SizedBox(height: 15),
-              quickAction(
-                icon: Icons.add_circle_outline,
-                title: tr(
-                  'Gérer les activités',
-                  'Manage activities',
-                  'إدارة الأنشطة',
+              const SizedBox(height: 7),
+              Text(
+                tr(
+                  'Ensemble, faisons grandir la solidarité au Maroc.',
+                  'Together, let us grow solidarity in Morocco.',
+                  'معاً، لنعزز التضامن في المغرب.',
                 ),
-                description: tr(
-                  'Créer et consulter vos activités',
-                  'Create and view your activities',
-                  'إنشاء أنشطتك والاطلاع عليها',
+                style: TextStyle(
+                  color: Colors.white.withValues(alpha: 0.88),
+                  fontSize: 12,
                 ),
-                onTap: () => widget.onNavigate(1),
               ),
-              quickAction(
-                icon: Icons.assignment_outlined,
-                title: tr(
-                  'Consulter les candidatures',
-                  'View applications',
-                  'عرض الترشيحات',
-                ),
-                description: tr(
-                  'Accepter ou refuser les bénévoles',
-                  'Accept or reject volunteers',
-                  'قبول أو رفض المتطوعين',
-                ),
-                onTap: () => widget.onNavigate(2),
-              ),
-              quickAction(
-                icon: Icons.chat_outlined,
-                title: tr(
-                  'Messages',
-                  'Messages',
-                  'الرسائل',
-                ),
-                description: tr(
-                  'Communiquer avec les bénévoles',
-                  'Communicate with volunteers',
-                  'التواصل مع المتطوعين',
-                ),
-                onTap: () => widget.onNavigate(3),
-              ),
-              quickAction(
-                icon: Icons.qr_code_scanner,
-                title: tr(
-                  'Gérer les présences',
-                  'Manage attendance',
-                  'تدبير الحضور',
-                ),
-                description: tr(
-                  'Scanner les QR codes et valider les heures',
-                  'Scan QR codes and validate volunteering hours',
-                  'مسح رموز QR والمصادقة على ساعات التطوع',
-                ),
-                onTap: () => widget.onNavigate(5),
-              ),
-              quickAction(
-                icon: Icons.person_outline,
-                title: tr(
-                  'Mon profil',
-                  'My profile',
-                  'ملفي الشخصي',
-                ),
-                description: tr(
-                  'Gérer les informations de votre association',
-                  'Manage your association information',
-                  'إدارة معلومات جمعيتك',
-                ),
-                onTap: () => widget.onNavigate(4),
-              ),
-              const SizedBox(height: 20),
             ],
           ),
         ),
@@ -666,82 +777,58 @@ class _AssociationHomeContentState
     );
   }
 
-  Widget welcomeCard() {
-    final isDefaultName = associationName == 'Mon association';
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: AppColors.primary,
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Icon(
-            Icons.volunteer_activism,
-            color: Colors.white,
-            size: 35,
-          ),
-          const SizedBox(height: 15),
-          Text(
-            isDefaultName
-                ? tr(
-              'Bienvenue sur MOTATWI3 !',
-              'Welcome to MOTATWI3!',
-              'مرحبا بك في MOTATWI3!',
-            )
-                : tr(
-              'Bienvenue à $associationName !',
-              'Welcome to $associationName!',
-              'مرحبا بـ $associationName!',
-            ),
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            tr(
-              'Ensemble, faisons grandir la solidarité au Maroc.',
-              'Together, let us grow solidarity in Morocco.',
-              'معاً، لنعزز التضامن في المغرب.',
-            ),
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 13,
-            ),
-          ),
-        ],
+  Widget sectionTitle(String title) {
+    return Text(
+      title,
+      style: const TextStyle(
+        fontSize: 19,
+        fontWeight: FontWeight.bold,
+        color: AppColors.darkGreen,
       ),
     );
   }
+
+  // ==========================================================
+  // VERIFICATION CARD
+  // ==========================================================
 
   Widget verificationCard() {
     final color = verificationColor;
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(15),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(14),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: color.withValues(alpha: 0.4),
+          color: color.withValues(alpha: 0.30),
         ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.035),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(
-            verificationIcon,
-            color: color,
-            size: 25,
+          Container(
+            width: 43,
+            height: 43,
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.10),
+              borderRadius: BorderRadius.circular(13),
+            ),
+            child: Icon(
+              verificationIcon,
+              color: color,
+              size: 24,
+            ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 13),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -751,14 +838,16 @@ class _AssociationHomeContentState
                   style: const TextStyle(
                     color: AppColors.darkGreen,
                     fontWeight: FontWeight.bold,
+                    fontSize: 14,
                   ),
                 ),
-                const SizedBox(height: 5),
+                const SizedBox(height: 6),
                 Text(
                   verificationDescription,
                   style: const TextStyle(
                     color: AppColors.secondaryText,
                     fontSize: 12,
+                    height: 1.5,
                   ),
                 ),
               ],
@@ -769,22 +858,49 @@ class _AssociationHomeContentState
     );
   }
 
+  // ==========================================================
+  // QUICK ACTION CARD
+  // ==========================================================
+
   Widget quickAction({
     required IconData icon,
     required String title,
     required String description,
     required VoidCallback onTap,
   }) {
-    return Card(
+    return Container(
       margin: const EdgeInsets.only(bottom: 12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(17),
+        border: Border.all(
+          color: const Color(0xFFE8EEE9),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.025),
+            blurRadius: 9,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
       child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 15,
+          vertical: 7,
+        ),
         onTap: onTap,
-        leading: CircleAvatar(
-          backgroundColor:
-          AppColors.primary.withValues(alpha: 0.10),
+        leading: Container(
+          width: 43,
+          height: 43,
+          decoration: BoxDecoration(
+            color: AppColors.primary.withValues(alpha: 0.09),
+            borderRadius: BorderRadius.circular(13),
+          ),
           child: Icon(
             icon,
             color: AppColors.primary,
+            size: 23,
           ),
         ),
         title: Text(
@@ -792,13 +908,23 @@ class _AssociationHomeContentState
           style: const TextStyle(
             fontWeight: FontWeight.bold,
             color: AppColors.darkGreen,
+            fontSize: 14,
           ),
         ),
-        subtitle: Text(
-          description,
-          style: const TextStyle(fontSize: 12),
+        subtitle: Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text(
+            description,
+            style: const TextStyle(
+              fontSize: 11,
+              color: AppColors.secondaryText,
+            ),
+          ),
         ),
-        trailing: const Icon(Icons.chevron_right),
+        trailing: Icon(
+          Icons.chevron_right_rounded,
+          color: AppColors.secondaryText.withValues(alpha: 0.7),
+        ),
       ),
     );
   }
@@ -823,25 +949,43 @@ class AssociationStatCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(15),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: const Color(0xFFE8EEE9),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.025),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(
-            icon,
-            color: AppColors.primary,
-            size: 27,
+          Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              color: AppColors.primary.withValues(alpha: 0.09),
+              borderRadius: BorderRadius.circular(13),
+            ),
+            child: Icon(
+              icon,
+              color: AppColors.primary,
+              size: 23,
+            ),
           ),
           const SizedBox(height: 12),
           Text(
             value,
             style: const TextStyle(
-              fontSize: 23,
+              fontSize: 24,
               fontWeight: FontWeight.bold,
               color: AppColors.darkGreen,
             ),
@@ -849,9 +993,11 @@ class AssociationStatCard extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             title,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
             style: const TextStyle(
               color: AppColors.secondaryText,
-              fontSize: 12,
+              fontSize: 11,
             ),
           ),
         ],

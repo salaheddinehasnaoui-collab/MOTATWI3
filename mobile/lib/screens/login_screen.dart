@@ -22,15 +22,17 @@ class LoginScreen extends StatefulWidget {
 
 class _LoginScreenState extends State<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
-
   final emailController = TextEditingController();
   final passwordController = TextEditingController();
 
   bool obscurePassword = true;
   bool isLoading = false;
 
-  bool get isArabic => widget.selectedLanguage == 'العربية';
+  static const Color green = Color(0xFF087B50);
+  static const Color darkGreen = Color(0xFF07563C);
+  static const Color paleGreen = Color(0xFFEAF5EF);
 
+  bool get isArabic => widget.selectedLanguage == 'العربية';
   String get currentFont => isArabic ? 'Cairo' : 'Inter';
 
   String translate(String fr, String en, String ar) {
@@ -51,12 +53,20 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
+  void showMessage(String message, {bool error = false}) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: error ? AppColors.error : green,
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
   Future<void> login() async {
     if (!_formKey.currentState!.validate()) return;
 
-    setState(() {
-      isLoading = true;
-    });
+    setState(() => isLoading = true);
 
     try {
       final result = await ApiService.post(
@@ -70,18 +80,14 @@ class _LoginScreenState extends State<LoginScreen> {
       if (!mounted) return;
 
       if (result['success'] != true) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              result['message']?.toString() ??
-                  translate(
-                    'Une erreur est survenue.',
-                    'An error occurred.',
-                    'حدث خطأ.',
-                  ),
-            ),
-            backgroundColor: AppColors.error,
-          ),
+        showMessage(
+          result['message']?.toString() ??
+              translate(
+                'Une erreur est survenue.',
+                'An error occurred.',
+                'حدث خطأ.',
+              ),
+          error: true,
         );
         return;
       }
@@ -89,17 +95,13 @@ class _LoginScreenState extends State<LoginScreen> {
       final data = result['data'];
 
       if (data is! Map || data['user'] is! Map) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              translate(
-                'Réponse invalide du serveur.',
-                'Invalid server response.',
-                'استجابة غير صالحة من الخادم.',
-              ),
-            ),
-            backgroundColor: AppColors.error,
+        showMessage(
+          translate(
+            'Réponse invalide du serveur.',
+            'Invalid server response.',
+            'استجابة غير صالحة من الخادم.',
           ),
+          error: true,
         );
         return;
       }
@@ -107,148 +109,134 @@ class _LoginScreenState extends State<LoginScreen> {
       final user = Map<String, dynamic>.from(data['user']);
       final role = user['role']?.toString().toLowerCase().trim();
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            translate(
-              'Connexion réussie.',
-              'Login successful.',
-              'تم تسجيل الدخول بنجاح.',
-            ),
-          ),
-          backgroundColor: AppColors.primary,
-          duration: const Duration(seconds: 1),
+      showMessage(
+        translate(
+          'Connexion réussie.',
+          'Login successful.',
+          'تم تسجيل الدخول بنجاح.',
         ),
       );
 
-      await Future.delayed(const Duration(milliseconds: 500));
+      await Future.delayed(const Duration(milliseconds: 400));
 
       if (!mounted) return;
 
+      Widget? destination;
+
       switch (role) {
         case 'volunteer':
-          Navigator.pushAndRemoveUntil(
-            context,
-            MaterialPageRoute(
-              builder: (_) => VolunteerHomeScreen(
-                selectedLanguage: widget.selectedLanguage,
-              ),
-            ),
-                (route) => false,
+          destination = VolunteerHomeScreen(
+            selectedLanguage: widget.selectedLanguage,
           );
           break;
 
         case 'association':
-          Navigator.pushAndRemoveUntil(
-            context,
-            MaterialPageRoute(
-              builder: (_) => AssociationDashboardScreen(
-                selectedLanguage: widget.selectedLanguage,
-              ),
-            ),
-                (route) => false,
+          destination = AssociationDashboardScreen(
+            selectedLanguage: widget.selectedLanguage,
           );
           break;
 
         case 'admin':
-          Navigator.pushAndRemoveUntil(
-            context,
-            MaterialPageRoute(
-              builder: (_) => AdminDashboardScreen(
-                selectedLanguage: widget.selectedLanguage,
-              ),
-            ),
-                (route) => false,
+          destination = AdminDashboardScreen(
+            selectedLanguage: widget.selectedLanguage,
           );
           break;
-
-        default:
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                translate(
-                  'Type de compte non reconnu.',
-                  'Unrecognized account type.',
-                  'نوع الحساب غير معروف.',
-                ),
-              ),
-              backgroundColor: AppColors.error,
-            ),
-          );
       }
+
+      if (destination == null) {
+        showMessage(
+          translate(
+            'Type de compte non reconnu.',
+            'Unrecognized account type.',
+            'نوع الحساب غير معروف.',
+          ),
+          error: true,
+        );
+        return;
+      }
+
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(builder: (_) => destination!),
+        (route) => false,
+      );
     } catch (e) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            translate(
-              'Impossible de se connecter au serveur.',
-              'Unable to connect to the server.',
-              'تعذر الاتصال بالخادم.',
-            ),
-          ),
-          backgroundColor: AppColors.error,
+      showMessage(
+        translate(
+          'Impossible de se connecter au serveur.',
+          'Unable to connect to the server.',
+          'تعذر الاتصال بالخادم.',
         ),
+        error: true,
       );
     } finally {
       if (mounted) {
-        setState(() {
-          isLoading = false;
-        });
+        setState(() => isLoading = false);
       }
     }
   }
 
-  InputDecoration buildInputDecoration({
-    required String label,
+  InputDecoration inputDecoration({
+    required String hint,
     required IconData icon,
-    Widget? suffixIcon,
+    Widget? suffix,
   }) {
     return InputDecoration(
-      labelText: label,
-      prefixIcon: Icon(
-        icon,
-        color: AppColors.primary,
+      hintText: hint,
+      hintStyle: const TextStyle(
+        color: Color(0xFF7C8490),
+        fontSize: 13,
       ),
-      suffixIcon: suffixIcon,
+      prefixIcon: Icon(icon, color: const Color(0xFF657486), size: 20),
+      suffixIcon: suffix,
       filled: true,
-      fillColor: AppColors.surface,
+      fillColor: const Color(0xFFF7F8F8),
       contentPadding: const EdgeInsets.symmetric(
         horizontal: 18,
-        vertical: 19,
+        vertical: 16,
       ),
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(
-          color: AppColors.border,
-        ),
+        borderRadius: BorderRadius.circular(30),
+        borderSide: BorderSide.none,
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(
-          color: AppColors.border,
-        ),
+        borderRadius: BorderRadius.circular(30),
+        borderSide: const BorderSide(color: Color(0xFFE9ECEB)),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(
-          color: AppColors.primary,
-          width: 1.5,
-        ),
+        borderRadius: BorderRadius.circular(30),
+        borderSide: const BorderSide(color: green, width: 1.4),
       ),
       errorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(
-          color: AppColors.error,
-        ),
+        borderRadius: BorderRadius.circular(30),
+        borderSide: const BorderSide(color: Colors.redAccent),
       ),
       focusedErrorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(
-          color: AppColors.error,
-          width: 1.5,
+        borderRadius: BorderRadius.circular(30),
+        borderSide: const BorderSide(color: Colors.redAccent),
+      ),
+    );
+  }
+
+  void openRegistration() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => RoleSelectionScreen(
+          selectedLanguage: widget.selectedLanguage,
         ),
+      ),
+    );
+  }
+
+  void googleSignIn() {
+    showMessage(
+      translate(
+        'La connexion Google sera disponible après sa configuration.',
+        'Google sign-in will be available after configuration.',
+        'سيكون تسجيل الدخول عبر Google متاحاً بعد إعداده.',
       ),
     );
   }
@@ -256,383 +244,429 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme.apply(
-      fontFamily: currentFont,
-    );
+          fontFamily: currentFont,
+        );
 
     return Theme(
-      data: Theme.of(context).copyWith(
-        textTheme: textTheme,
-        primaryTextTheme: Theme.of(context).primaryTextTheme.apply(
-          fontFamily: currentFont,
-        ),
-      ),
+      data: Theme.of(context).copyWith(textTheme: textTheme),
       child: Directionality(
         textDirection: isArabic ? TextDirection.rtl : TextDirection.ltr,
         child: Scaffold(
-          backgroundColor: AppColors.background,
-          appBar: AppBar(
-          foregroundColor: Colors.white,
-            backgroundColor: AppColors.primary,
-            elevation: 0,
-            scrolledUnderElevation: 0,
-            leading: IconButton(
-              icon: const Icon(
-                Icons.arrow_back_ios_new_rounded,
-                color: Colors.white,
-                size: 21,
-              ),
-              onPressed: () => Navigator.pop(context),
-            ),
-          ),
-          body: SafeArea(
-            child: Center(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 25,
-                  vertical: 12,
-                ),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 450),
-                  child: Form(
-                    key: _formKey,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        const SizedBox(height: 8),
+          backgroundColor: Colors.white,
+          body: Stack(
+            children: [
+              SafeArea(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(25, 20, 25, 30),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 450),
+                      child: Form(
+                        key: _formKey,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            const SizedBox(height: 15),
 
-                        // Logo
-                        Center(
-                          child: Container(
-                            height: 88,
-                            width: 88,
-                            decoration: BoxDecoration(
-                              gradient: AppColors.primaryGradient,
-                              borderRadius: BorderRadius.circular(27),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: AppColors.primary.withValues(
-                                    alpha: 0.20,
+                            // Logo
+                            Center(
+                              child: Container(
+                                width: 86,
+                                height: 86,
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  shape: BoxShape.circle,
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: green.withValues(alpha: 0.10),
+                                      blurRadius: 18,
+                                      spreadRadius: 3,
+                                    ),
+                                  ],
+                                ),
+                                child: const Icon(
+                                  Icons.volunteer_activism_rounded,
+                                  size: 59,
+                                  color: Color(0xFF087B50),
+                                ),
+                              ),
+                            ),
+
+                            const SizedBox(height: 5),
+
+                            const Text(
+                              'MOTATWI3',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                color: green,
+                                fontSize: 27,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: 0.7,
+                              ),
+                            ),
+
+                            const SizedBox(height: 34),
+
+                            // Login / Registration tabs
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: _buildTab(
+                                    title: translate(
+                                      'Connexion',
+                                      'Login',
+                                      'تسجيل الدخول',
+                                    ),
+                                    active: true,
+                                    onTap: () {},
                                   ),
-                                  blurRadius: 22,
-                                  offset: const Offset(0, 9),
+                                ),
+                                Expanded(
+                                  child: _buildTab(
+                                    title: translate(
+                                      'Inscription',
+                                      'Register',
+                                      'إنشاء حساب',
+                                    ),
+                                    active: false,
+                                    onTap: openRegistration,
+                                  ),
                                 ),
                               ],
                             ),
-                            child: const Icon(
-                              Icons.volunteer_activism_rounded,
-                              size: 45,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
 
-                        const SizedBox(height: 27),
+                            const SizedBox(height: 28),
 
-                        Text(
-                          translate(
-                            'Bienvenue sur MOTATWI3',
-                            'Welcome to MOTATWI3',
-                            'مرحبا بك في MOTATWI3',
-                          ),
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            fontSize: 25,
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.darkGreen,
-                            letterSpacing: -0.5,
-                          ),
-                        ),
-
-                        const SizedBox(height: 10),
-
-                        Text(
-                          translate(
-                            'Connectez-vous à votre compte',
-                            'Sign in to your account',
-                            'سجل الدخول إلى حسابك',
-                          ),
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            color: AppColors.secondaryText,
-                            fontSize: 15,
-                          ),
-                        ),
-
-                        const SizedBox(height: 35),
-
-                        // Email
-                        Text(
-                          translate(
-                            'Adresse e-mail',
-                            'Email address',
-                            'البريد الإلكتروني',
-                          ),
-                          style: const TextStyle(
-                            color: AppColors.darkGreen,
-                            fontWeight: FontWeight.w700,
-                            fontSize: 14,
-                          ),
-                        ),
-
-                        const SizedBox(height: 10),
-
-                        TextFormField(
-                          controller: emailController,
-                          keyboardType: TextInputType.emailAddress,
-                          textDirection: TextDirection.ltr,
-                          textInputAction: TextInputAction.next,
-                          autofillHints: const [AutofillHints.email],
-                          decoration: buildInputDecoration(
-                            label: translate(
-                              'Votre adresse e-mail',
-                              'Your email address',
-                              'أدخل بريدك الإلكتروني',
-                            ),
-                            icon: Icons.email_outlined,
-                          ),
-                          validator: (value) {
-                            if (value == null || value.trim().isEmpty) {
-                              return translate(
-                                'Veuillez saisir votre e-mail.',
-                                'Please enter your email.',
-                                'يرجى إدخال البريد الإلكتروني.',
-                              );
-                            }
-
-                            if (!RegExp(
-                              r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
-                            ).hasMatch(value.trim())) {
-                              return translate(
-                                'Adresse e-mail invalide.',
-                                'Invalid email address.',
-                                'البريد الإلكتروني غير صالح.',
-                              );
-                            }
-
-                            return null;
-                          },
-                        ),
-
-                        const SizedBox(height: 22),
-
-                        // Password
-                        Text(
-                          translate(
-                            'Mot de passe',
-                            'Password',
-                            'كلمة المرور',
-                          ),
-                          style: const TextStyle(
-                            color: AppColors.darkGreen,
-                            fontWeight: FontWeight.w700,
-                            fontSize: 14,
-                          ),
-                        ),
-
-                        const SizedBox(height: 10),
-
-                        TextFormField(
-                          controller: passwordController,
-                          obscureText: obscurePassword,
-                          textDirection: TextDirection.ltr,
-                          textInputAction: TextInputAction.done,
-                          autofillHints: const [AutofillHints.password],
-                          onFieldSubmitted: (_) {
-                            if (!isLoading) login();
-                          },
-                          decoration: buildInputDecoration(
-                            label: translate(
-                              'Votre mot de passe',
-                              'Your password',
-                              'أدخل كلمة المرور',
-                            ),
-                            icon: Icons.lock_outline_rounded,
-                            suffixIcon: IconButton(
-                              onPressed: () {
-                                setState(() {
-                                  obscurePassword = !obscurePassword;
-                                });
-                              },
-                              icon: Icon(
-                                obscurePassword
-                                    ? Icons.visibility_outlined
-                                    : Icons.visibility_off_outlined,
-                                color: AppColors.secondaryText,
+                            // Email
+                            TextFormField(
+                              controller: emailController,
+                              keyboardType: TextInputType.emailAddress,
+                              textDirection: TextDirection.ltr,
+                              textInputAction: TextInputAction.next,
+                              autofillHints: const [AutofillHints.email],
+                              decoration: inputDecoration(
+                                hint: translate(
+                                  'Email ou téléphone',
+                                  'Email or phone',
+                                  'البريد الإلكتروني أو الهاتف',
+                                ),
+                                icon: Icons.mail_outline_rounded,
                               ),
+                              validator: (value) {
+                                if (value == null || value.trim().isEmpty) {
+                                  return translate(
+                                    'Veuillez saisir votre e-mail.',
+                                    'Please enter your email.',
+                                    'يرجى إدخال البريد الإلكتروني.',
+                                  );
+                                }
+
+                                if (!RegExp(
+                                  r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
+                                ).hasMatch(value.trim())) {
+                                  return translate(
+                                    'Adresse e-mail invalide.',
+                                    'Invalid email address.',
+                                    'البريد الإلكتروني غير صالح.',
+                                  );
+                                }
+
+                                return null;
+                              },
                             ),
-                          ),
-                          validator: (value) {
-                            if (value == null || value.isEmpty) {
-                              return translate(
-                                'Veuillez saisir votre mot de passe.',
-                                'Please enter your password.',
-                                'يرجى إدخال كلمة المرور.',
-                              );
-                            }
 
-                            return null;
-                          },
-                        ),
+                            const SizedBox(height: 13),
 
-                        const SizedBox(height: 10),
+                            // Password
+                            TextFormField(
+                              controller: passwordController,
+                              obscureText: obscurePassword,
+                              textDirection: TextDirection.ltr,
+                              textInputAction: TextInputAction.done,
+                              autofillHints: const [AutofillHints.password],
+                              onFieldSubmitted: (_) {
+                                if (!isLoading) login();
+                              },
+                              decoration: inputDecoration(
+                                hint: translate(
+                                  'Mot de passe',
+                                  'Password',
+                                  'كلمة المرور',
+                                ),
+                                icon: Icons.lock_outline_rounded,
+                                suffix: IconButton(
+                                  onPressed: () {
+                                    setState(() {
+                                      obscurePassword = !obscurePassword;
+                                    });
+                                  },
+                                  icon: Icon(
+                                    obscurePassword
+                                        ? Icons.visibility_off_outlined
+                                        : Icons.visibility_outlined,
+                                    color: const Color(0xFF657486),
+                                    size: 20,
+                                  ),
+                                ),
+                              ),
+                              validator: (value) {
+                                if (value == null || value.isEmpty) {
+                                  return translate(
+                                    'Veuillez saisir votre mot de passe.',
+                                    'Please enter your password.',
+                                    'يرجى إدخال كلمة المرور.',
+                                  );
+                                }
+                                return null;
+                              },
+                            ),
 
-                        Align(
-                          alignment: isArabic
-                              ? Alignment.centerLeft
-                              : Alignment.centerRight,
-                          child: TextButton(
-                            onPressed: () {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
+                            const SizedBox(height: 3),
+
+                            Align(
+                              alignment: isArabic
+                                  ? Alignment.centerLeft
+                                  : Alignment.centerRight,
+                              child: TextButton(
+                                onPressed: () {
+                                  showMessage(
                                     translate(
                                       'Fonctionnalité bientôt disponible.',
                                       'Feature coming soon.',
                                       'هذه الميزة ستكون متاحة قريباً.',
                                     ),
+                                  );
+                                },
+                                child: Text(
+                                  translate(
+                                    'Mot de passe oublié ?',
+                                    'Forgot password?',
+                                    'نسيت كلمة المرور؟',
+                                  ),
+                                  style: const TextStyle(
+                                    color: green,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
                                   ),
                                 ),
-                              );
-                            },
-                            child: Text(
-                              translate(
-                                'Mot de passe oublié ?',
-                                'Forgot password?',
-                                'نسيت كلمة المرور؟',
-                              ),
-                              style: const TextStyle(
-                                color: AppColors.primary,
-                                fontWeight: FontWeight.w600,
                               ),
                             ),
-                          ),
-                        ),
 
-                        const SizedBox(height: 17),
+                            const SizedBox(height: 9),
 
-                        // Login button
-                        SizedBox(
-                          height: 56,
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              gradient: AppColors.primaryGradient,
-                              borderRadius: BorderRadius.circular(17),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: AppColors.primary.withValues(
-                                    alpha: 0.22,
+                            // Login button
+                            SizedBox(
+                              height: 51,
+                              child: ElevatedButton(
+                                onPressed: isLoading ? null : login,
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: green,
+                                  foregroundColor: Colors.white,
+                                  elevation: 3,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(30),
                                   ),
-                                  blurRadius: 15,
-                                  offset: const Offset(0, 7),
+                                ),
+                                child: isLoading
+                                    ? const SizedBox(
+                                        width: 22,
+                                        height: 22,
+                                        child: CircularProgressIndicator(
+                                          color: Colors.white,
+                                          strokeWidth: 2,
+                                        ),
+                                      )
+                                    : Text(
+                                        translate(
+                                          'Se connecter',
+                                          'Sign in',
+                                          'تسجيل الدخول',
+                                        ),
+                                        style: const TextStyle(
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                              ),
+                            ),
+
+                            const SizedBox(height: 20),
+
+                            // OR divider
+                            Row(
+                              children: [
+                                const Expanded(
+                                  child: Divider(color: Color(0xFFD9DEDC)),
+                                ),
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                  ),
+                                  child: Text(
+                                    translate('OU', 'OR', 'أو'),
+                                    style: const TextStyle(
+                                      color: Color(0xFF6E7773),
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ),
+                                const Expanded(
+                                  child: Divider(color: Color(0xFFD9DEDC)),
                                 ),
                               ],
                             ),
-                            child: ElevatedButton(
-                              onPressed: isLoading ? null : login,
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: Colors.transparent,
-                                disabledBackgroundColor:
-                                AppColors.disabled.withValues(
-                                  alpha: 0.6,
+
+                            const SizedBox(height: 16),
+
+                            // Google only
+                            SizedBox(
+                              height: 48,
+                              child: OutlinedButton(
+                                onPressed: googleSignIn,
+                                style: OutlinedButton.styleFrom(
+                                  backgroundColor: Colors.white,
+                                  side: const BorderSide(
+                                    color: Color(0xFFE9ECEB),
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(30),
+                                  ),
                                 ),
-                                foregroundColor: Colors.white,
-                                shadowColor: Colors.transparent,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(17),
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    const Text(
+                                      'G',
+                                      style: TextStyle(
+                                        fontSize: 23,
+                                        fontWeight: FontWeight.w900,
+                                        color: Color(0xFF4285F4),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Text(
+                                      translate(
+                                        'Continuer avec Google',
+                                        'Continue with Google',
+                                        'المتابعة باستخدام Google',
+                                      ),
+                                      style: const TextStyle(
+                                        color: Color(0xFF303943),
+                                        fontWeight: FontWeight.w600,
+                                        fontSize: 13,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
-                              child: isLoading
-                                  ? const SizedBox(
-                                height: 23,
-                                width: 23,
-                                child: CircularProgressIndicator(
-                                  color: Colors.white,
-                                  strokeWidth: 2.3,
-                                ),
-                              )
-                                  : Row(
-                                mainAxisAlignment:
-                                MainAxisAlignment.center,
-                                children: [
-                                  Text(
+                            ),
+
+                            const SizedBox(height: 24),
+
+                            // Create account
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Flexible(
+                                  child: Text(
                                     translate(
-                                      'Se connecter',
-                                      'Sign in',
-                                      'تسجيل الدخول',
+                                      'Pas encore de compte ?',
+                                      'Don’t have an account?',
+                                      'ليس لديك حساب؟',
+                                    ),
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(
+                                      color: Color(0xFF68736E),
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ),
+                                TextButton(
+                                  onPressed: openRegistration,
+                                  child: Text(
+                                    translate(
+                                      'S’inscrire',
+                                      'Register',
+                                      'سجل الآن',
                                     ),
                                     style: const TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w700,
+                                      color: darkGreen,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w800,
+                                      decoration: TextDecoration.underline,
                                     ),
                                   ),
-                                  const SizedBox(width: 10),
-                                  Icon(
-                                    isArabic
-                                        ? Icons.arrow_back_rounded
-                                        : Icons.arrow_forward_rounded,
-                                    size: 20,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-
-                        const SizedBox(height: 30),
-
-                        // Registration link
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Flexible(
-                              child: Text(
-                                translate(
-                                  'Vous n’avez pas de compte ?',
-                                  'Don’t have an account?',
-                                  'ليس لديك حساب؟',
                                 ),
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(
-                                  color: AppColors.secondaryText,
-                                  fontSize: 13,
-                                ),
-                              ),
-                            ),
-                            TextButton(
-                              onPressed: () {
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (_) => RoleSelectionScreen(
-                                      selectedLanguage:
-                                      widget.selectedLanguage,
-                                    ),
-                                  ),
-                                );
-                              },
-                              child: Text(
-                                translate(
-                                  'Créer un compte',
-                                  'Create account',
-                                  'إنشاء حساب',
-                                ),
-                                style: const TextStyle(
-                                  color: AppColors.primary,
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 13,
-                                ),
-                              ),
+                              ],
                             ),
                           ],
                         ),
-
-                        const SizedBox(height: 15),
-                      ],
+                      ),
                     ),
                   ),
                 ),
               ),
+
+              // Bottom decorative leaves
+              Positioned(
+                bottom: -22,
+                left: -18,
+                child: IgnorePointer(
+                  child: Transform.rotate(
+                    angle: -0.45,
+                    child: Icon(
+                      Icons.eco_rounded,
+                      size: 115,
+                      color: green.withValues(alpha: 0.12),
+                    ),
+                  ),
+                ),
+              ),
+              Positioned(
+                bottom: -25,
+                right: -15,
+                child: IgnorePointer(
+                  child: Transform.rotate(
+                    angle: 0.45,
+                    child: Icon(
+                      Icons.eco_rounded,
+                      size: 125,
+                      color: green.withValues(alpha: 0.16),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTab({
+    required String title,
+    required bool active,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.only(bottom: 12),
+        decoration: BoxDecoration(
+          border: Border(
+            bottom: BorderSide(
+              color: active ? green : const Color(0xFFE7EBE9),
+              width: active ? 2.5 : 1,
             ),
+          ),
+        ),
+        child: Text(
+          title,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: active ? darkGreen : const Color(0xFF6C747A),
+            fontSize: 14,
+            fontWeight: active ? FontWeight.w800 : FontWeight.w500,
           ),
         ),
       ),

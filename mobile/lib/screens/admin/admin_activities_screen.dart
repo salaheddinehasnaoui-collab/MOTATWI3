@@ -50,11 +50,9 @@ class _AdminActivitiesScreenState extends State<AdminActivitiesScreen> {
     return [];
   }
 
-  // Supports only complete HTTP/HTTPS image URLs.
   String? getActivityImageUrl(Map<String, dynamic> activity) {
     final raw = (
-        activity['image_url'] ??
-            activity['image']
+      activity['image_url'] ?? activity['image']
     )?.toString().trim();
 
     if (raw == null || raw.isEmpty) return null;
@@ -70,20 +68,20 @@ class _AdminActivitiesScreenState extends State<AdminActivitiesScreen> {
     return raw;
   }
 
-  Widget _imagePlaceholder() {
+  Widget _imagePlaceholder({double height = 190}) {
     return Container(
       width: double.infinity,
-      height: 190,
-      color: AppColors.primary.withValues(alpha: 0.09),
+      height: height,
+      color: AppColors.primary.withValues(alpha: 0.08),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Icon(
             Icons.volunteer_activism_outlined,
-            size: 58,
+            size: 48,
             color: AppColors.primary.withValues(alpha: 0.65),
           ),
-          const SizedBox(height: 9),
+          const SizedBox(height: 8),
           Text(
             tr(
               'Image non disponible',
@@ -100,23 +98,26 @@ class _AdminActivitiesScreenState extends State<AdminActivitiesScreen> {
     );
   }
 
-  Widget _activityImage(Map<String, dynamic> activity) {
+  Widget _activityImage(
+    Map<String, dynamic> activity, {
+    double height = 190,
+  }) {
     final imageUrl = getActivityImageUrl(activity);
 
     if (imageUrl == null) {
-      return _imagePlaceholder();
+      return _imagePlaceholder(height: height);
     }
 
     return Image.network(
       imageUrl,
       width: double.infinity,
-      height: 190,
+      height: height,
       fit: BoxFit.cover,
       loadingBuilder: (context, child, loadingProgress) {
         if (loadingProgress == null) return child;
 
         return Container(
-          height: 190,
+          height: height,
           width: double.infinity,
           color: AppColors.primary.withValues(alpha: 0.06),
           child: const Center(
@@ -127,7 +128,7 @@ class _AdminActivitiesScreenState extends State<AdminActivitiesScreen> {
         );
       },
       errorBuilder: (context, error, stackTrace) {
-        return _imagePlaceholder();
+        return _imagePlaceholder(height: height);
       },
     );
   }
@@ -201,8 +202,8 @@ class _AdminActivitiesScreenState extends State<AdminActivitiesScreen> {
     final key = isArabic
         ? 'nom_ar'
         : isEnglish
-        ? 'nom_en'
-        : 'nom_fr';
+            ? 'nom_en'
+            : 'nom_fr';
 
     return city[key]?.toString() ??
         city['nom_fr']?.toString() ??
@@ -215,8 +216,8 @@ class _AdminActivitiesScreenState extends State<AdminActivitiesScreen> {
     final key = isArabic
         ? 'nom_ar'
         : isEnglish
-        ? 'nom_en'
-        : 'nom_fr';
+            ? 'nom_en'
+            : 'nom_fr';
 
     return category[key]?.toString() ??
         category['nom_fr']?.toString() ??
@@ -247,6 +248,7 @@ class _AdminActivitiesScreenState extends State<AdminActivitiesScreen> {
 
     if (nextPage) {
       if (isLoadingMore || currentPage >= lastPage) return;
+
       setState(() => isLoadingMore = true);
     } else {
       setState(() {
@@ -272,7 +274,8 @@ class _AdminActivitiesScreenState extends State<AdminActivitiesScreen> {
         final paginator = asMap(data['activities']);
         final list = asList(paginator['data']);
 
-        final newActivities = list.map((item) => asMap(item)).toList();
+        final newActivities =
+            list.map((item) => asMap(item)).toList();
 
         setState(() {
           if (nextPage) {
@@ -282,18 +285,18 @@ class _AdminActivitiesScreenState extends State<AdminActivitiesScreen> {
           }
 
           currentPage = int.tryParse(
-            paginator['current_page']?.toString() ?? '',
-          ) ??
+                paginator['current_page']?.toString() ?? '',
+              ) ??
               page;
 
           lastPage = int.tryParse(
-            paginator['last_page']?.toString() ?? '',
-          ) ??
+                paginator['last_page']?.toString() ?? '',
+              ) ??
               currentPage;
 
           totalActivities = int.tryParse(
-            paginator['total']?.toString() ?? '',
-          ) ??
+                paginator['total']?.toString() ?? '',
+              ) ??
               activities.length;
 
           isLoading = false;
@@ -349,14 +352,18 @@ class _AdminActivitiesScreenState extends State<AdminActivitiesScreen> {
       SnackBar(
         content: Text(message),
         backgroundColor: error ? AppColors.error : AppColors.primary,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+        ),
       ),
     );
   }
 
   Future<void> confirmStatusChange(
-      Map<String, dynamic> activity,
-      String newStatus,
-      ) async {
+    Map<String, dynamic> activity,
+    String newStatus,
+  ) async {
     if (isTerminalActivity(activity)) {
       showMessage(
         tr(
@@ -376,8 +383,15 @@ class _AdminActivitiesScreenState extends State<AdminActivitiesScreen> {
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+          ),
           title: Text(
             tr('Modifier le statut', 'Change status', 'تغيير الحالة'),
+            style: const TextStyle(
+              color: AppColors.darkGreen,
+              fontWeight: FontWeight.bold,
+            ),
           ),
           content: Text(
             tr(
@@ -393,6 +407,13 @@ class _AdminActivitiesScreenState extends State<AdminActivitiesScreen> {
             ),
             ElevatedButton(
               onPressed: () => Navigator.pop(dialogContext, true),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
               child: Text(tr('Confirmer', 'Confirm', 'تأكيد')),
             ),
           ],
@@ -406,9 +427,9 @@ class _AdminActivitiesScreenState extends State<AdminActivitiesScreen> {
   }
 
   Future<void> changeStatus(
-      Map<String, dynamic> activity,
-      String newStatus,
-      ) async {
+    Map<String, dynamic> activity,
+    String newStatus,
+  ) async {
     if (isTerminalActivity(activity)) return;
 
     final id = activity['id'];
@@ -428,7 +449,7 @@ class _AdminActivitiesScreenState extends State<AdminActivitiesScreen> {
 
         setState(() {
           final index = activities.indexWhere(
-                (item) => item['id'].toString() == id.toString(),
+            (item) => item['id'].toString() == id.toString(),
           );
 
           if (index != -1) {
@@ -529,106 +550,176 @@ class _AdminActivitiesScreenState extends State<AdminActivitiesScreen> {
     showDialog(
       context: context,
       builder: (dialogContext) {
-        return AlertDialog(
-          title: Text(
-            getActivityTitle(activity),
-            style: const TextStyle(
-              color: AppColors.darkGreen,
-              fontWeight: FontWeight.bold,
-            ),
+        return Dialog(
+          backgroundColor: AppColors.background,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(22),
           ),
-          content: SingleChildScrollView(
+          insetPadding: const EdgeInsets.symmetric(
+            horizontal: 18,
+            vertical: 24,
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(22),
             child: Column(
               mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: _activityImage(activity),
-                ),
-                const SizedBox(height: 15),
-                _detail(
-                  Icons.business_outlined,
-                  association['nom']?.toString() ??
-                      tr(
-                        'Association non renseignée',
-                        'Association not specified',
-                        'الجمعية غير محددة',
+                Stack(
+                  children: [
+                    SizedBox(
+                      height: 175,
+                      width: double.infinity,
+                      child: _activityImage(activity, height: 175),
+                    ),
+                    Positioned(
+                      top: 10,
+                      left: 10,
+                      child: IconButton(
+                        onPressed: () => Navigator.pop(dialogContext),
+                        icon: const Icon(
+                          Icons.close,
+                          color: Colors.white,
+                        ),
+                        style: IconButton.styleFrom(
+                          backgroundColor: Colors.black.withValues(
+                            alpha: 0.4,
+                          ),
+                        ),
                       ),
+                    ),
+                  ],
                 ),
-                _detail(Icons.category_outlined, getCategoryName(activity)),
-                _detail(Icons.location_on_outlined, getCityName(activity)),
-                _detail(
-                  Icons.calendar_today_outlined,
-                  '${tr('Début', 'Start', 'البداية')} : ${formatDate(activity['date_debut'])}',
-                ),
-                _detail(
-                  Icons.event_outlined,
-                  '${tr('Fin', 'End', 'النهاية')} : ${formatDate(activity['date_fin'])}',
-                ),
-                _detail(
-                  Icons.people_outline,
-                  '$places ${tr('places', 'places', 'مقعد')}',
-                ),
-                _detail(
-                  Icons.info_outline,
-                  statusLabel(activity['statut']),
-                  color: getStatusColor(activity['statut']),
-                ),
-                if (applications.isNotEmpty)
-                  _detail(
-                    Icons.assignment_outlined,
-                    '${applications.length} ${tr('candidatures chargées', 'applications loaded', 'ترشيح محمّل')}',
+                Flexible(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(19),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          getActivityTitle(activity),
+                          style: const TextStyle(
+                            color: AppColors.darkGreen,
+                            fontSize: 19,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        _detail(
+                          Icons.business_outlined,
+                          association['nom']?.toString() ??
+                              tr(
+                                'Association non renseignée',
+                                'Association not specified',
+                                'الجمعية غير محددة',
+                              ),
+                        ),
+                        _detail(
+                          Icons.category_outlined,
+                          getCategoryName(activity),
+                        ),
+                        _detail(
+                          Icons.location_on_outlined,
+                          getCityName(activity),
+                        ),
+                        _detail(
+                          Icons.calendar_today_outlined,
+                          '${tr('Début', 'Start', 'البداية')} : ${formatDate(activity['date_debut'])}',
+                        ),
+                        _detail(
+                          Icons.event_outlined,
+                          '${tr('Fin', 'End', 'النهاية')} : ${formatDate(activity['date_fin'])}',
+                        ),
+                        _detail(
+                          Icons.people_outline,
+                          '$places ${tr('places', 'places', 'مقعد')}',
+                        ),
+                        _detail(
+                          Icons.info_outline,
+                          statusLabel(activity['statut']),
+                          color: getStatusColor(activity['statut']),
+                        ),
+                        if (applications.isNotEmpty)
+                          _detail(
+                            Icons.assignment_outlined,
+                            '${applications.length} ${tr('candidatures chargées', 'applications loaded', 'ترشيح محمّل')}',
+                          ),
+                        const SizedBox(height: 8),
+                        Text(
+                          tr('Adresse', 'Address', 'العنوان'),
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.darkGreen,
+                          ),
+                        ),
+                        const SizedBox(height: 5),
+                        Text(
+                          activity['adresse']?.toString() ??
+                              tr(
+                                'Non renseignée',
+                                'Not specified',
+                                'غير محدد',
+                              ),
+                          style: const TextStyle(
+                            color: AppColors.secondaryText,
+                            height: 1.5,
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        Text(
+                          tr('Description', 'Description', 'الوصف'),
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.darkGreen,
+                          ),
+                        ),
+                        const SizedBox(height: 5),
+                        Text(
+                          activity['description']?.toString() ??
+                              tr(
+                                'Aucune description.',
+                                'No description.',
+                                'لا يوجد وصف.',
+                              ),
+                          style: const TextStyle(
+                            color: AppColors.secondaryText,
+                            height: 1.5,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                const SizedBox(height: 8),
-                Text(
-                  tr('Adresse', 'Address', 'العنوان'),
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.darkGreen,
-                  ),
                 ),
-                const SizedBox(height: 5),
-                Text(
-                  activity['adresse']?.toString() ??
-                      tr('Non renseignée', 'Not specified', 'غير محدد'),
-                ),
-                const SizedBox(height: 14),
-                Text(
-                  tr('Description', 'Description', 'الوصف'),
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.darkGreen,
-                  ),
-                ),
-                const SizedBox(height: 5),
-                Text(
-                  activity['description']?.toString() ??
-                      tr(
-                        'Aucune description.',
-                        'No description.',
-                        'لا يوجد وصف.',
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(19, 0, 19, 17),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      onPressed: () => Navigator.pop(dialogContext),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.primary,
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
                       ),
+                      child: Text(tr('Fermer', 'Close', 'إغلاق')),
+                    ),
+                  ),
                 ),
               ],
             ),
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: Text(tr('Fermer', 'Close', 'إغلاق')),
-            ),
-          ],
         );
       },
     );
   }
 
   Widget _detail(
-      IconData icon,
-      String value, {
-        Color? color,
-      }) {
+    IconData icon,
+    String value, {
+    Color? color,
+  }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 11),
       child: Row(
@@ -640,7 +731,15 @@ class _AdminActivitiesScreenState extends State<AdminActivitiesScreen> {
             size: 18,
           ),
           const SizedBox(width: 9),
-          Expanded(child: Text(value)),
+          Expanded(
+            child: Text(
+              value,
+              style: const TextStyle(
+                color: AppColors.secondaryText,
+                fontSize: 13,
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -653,192 +752,340 @@ class _AdminActivitiesScreenState extends State<AdminActivitiesScreen> {
     return Theme(
       data: Theme.of(context).copyWith(
         textTheme: Theme.of(context).textTheme.apply(
-          fontFamily: widget.selectedLanguage == 'العربية' ? 'Cairo' : 'Inter',
+          fontFamily: isArabic ? 'Cairo' : 'Inter',
         ),
         primaryTextTheme: Theme.of(context).primaryTextTheme.apply(
-          fontFamily: widget.selectedLanguage == 'العربية' ? 'Cairo' : 'Inter',
+          fontFamily: isArabic ? 'Cairo' : 'Inter',
         ),
       ),
       child: Directionality(
-      textDirection: isArabic ? TextDirection.rtl : TextDirection.ltr,
-      child: Scaffold(
-        backgroundColor: AppColors.background,
-        appBar: AppBar(
-          elevation: 0,
-          scrolledUnderElevation: 0,
-          foregroundColor: Colors.white,
-          backgroundColor: AppColors.primary,
-          title: Text(
-            tr(
-              'Gestion des activités',
-              'Activity management',
-              'إدارة الأنشطة',
-            ),
-            style: const TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          actions: [
-            IconButton(
-              onPressed: isLoading ? null : () => loadActivities(),
-              icon: const Icon(Icons.refresh),
-              tooltip: tr('Actualiser', 'Refresh', 'تحديث'),
-            ),
+        textDirection: isArabic ? TextDirection.rtl : TextDirection.ltr,
+        child: Scaffold(
+          backgroundColor: AppColors.background,
+          body: isLoading
+              ? const Center(
+                  child: CircularProgressIndicator(
+                    color: AppColors.primary,
+                  ),
+                )
+              : hasError && activities.isEmpty
+                  ? _buildError()
+                  : _buildContent(filtered),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHeader() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(20, 52, 20, 24),
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Color(0xFF0F5C37),
+            Color(0xFF1B7F4D),
           ],
         ),
-        body: isLoading
-            ? const Center(
-          child: CircularProgressIndicator(
-            color: AppColors.primary,
-          ),
-        )
-            : hasError && activities.isEmpty
-            ? _buildError()
-            : _buildContent(filtered),
+        borderRadius: BorderRadius.vertical(
+          bottom: Radius.circular(25),
+        ),
       ),
-    ),
+      child: Row(
+        children: [
+          Container(
+            width: 46,
+            height: 46,
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.15),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: const Icon(
+              Icons.event_note_outlined,
+              color: Colors.white,
+              size: 24,
+            ),
+          ),
+          const SizedBox(width: 13),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  tr(
+                    'Gestion des activités',
+                    'Activity management',
+                    'إدارة الأنشطة',
+                  ),
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 19,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  tr(
+                    'Consultez et gérez toutes les activités',
+                    'View and manage all activities',
+                    'اطلع على جميع الأنشطة وقم بإدارتها',
+                  ),
+                  style: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.85),
+                    fontSize: 11,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            onPressed: isLoading ? null : () => loadActivities(),
+            tooltip: tr('Actualiser', 'Refresh', 'تحديث'),
+            icon: const Icon(
+              Icons.refresh,
+              color: Colors.white,
+            ),
+          ),
+        ],
+      ),
     );
   }
 
   Widget _buildError() {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(
-              Icons.error_outline,
-              color: AppColors.error,
-              size: 45,
-            ),
-            const SizedBox(height: 12),
-            Text(
-              tr(
-                'Impossible de charger les activités.',
-                'Unable to load activities.',
-                'تعذر تحميل الأنشطة.',
+    return Column(
+      children: [
+        _buildHeader(),
+        Expanded(
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(18),
+                    decoration: BoxDecoration(
+                      color: AppColors.error.withValues(alpha: 0.09),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.error_outline,
+                      color: AppColors.error,
+                      size: 42,
+                    ),
+                  ),
+                  const SizedBox(height: 15),
+                  Text(
+                    tr(
+                      'Impossible de charger les activités.',
+                      'Unable to load activities.',
+                      'تعذر تحميل الأنشطة.',
+                    ),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: AppColors.darkGreen,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  ElevatedButton.icon(
+                    onPressed: () => loadActivities(),
+                    icon: const Icon(Icons.refresh),
+                    label: Text(
+                      tr('Réessayer', 'Retry', 'إعادة المحاولة'),
+                    ),
+                  ),
+                ],
               ),
-              textAlign: TextAlign.center,
             ),
-            const SizedBox(height: 16),
-            ElevatedButton.icon(
-              onPressed: () => loadActivities(),
-              icon: const Icon(Icons.refresh),
-              label: Text(tr('Réessayer', 'Retry', 'إعادة المحاولة')),
-            ),
-          ],
+          ),
         ),
-      ),
+      ],
     );
   }
 
   Widget _buildContent(List<Map<String, dynamic>> filtered) {
     return Column(
       children: [
-        Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            children: [
-              Expanded(
-                child: _statCard(
-                  tr('Total', 'Total', 'المجموع'),
-                  totalActivities.toString(),
-                  Icons.event,
-                ),
-              ),
-              const SizedBox(width: 9),
-              Expanded(
-                child: _statCard(
-                  tr('Publiées', 'Published', 'منشورة'),
-                  countStatus('published'),
-                  Icons.check_circle_outline,
-                ),
-              ),
-              const SizedBox(width: 9),
-              Expanded(
-                child: _statCard(
-                  tr('Terminées', 'Completed', 'منتهية'),
-                  countStatus('completed'),
-                  Icons.done_all,
-                ),
-              ),
-            ],
-          ),
-        ),
-        SizedBox(
-          height: 45,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            children: [
-              _filterChip('all', tr('Toutes', 'All', 'الكل')),
-              _filterChip('published', tr('Publiées', 'Published', 'منشورة')),
-              _filterChip('draft', tr('Brouillons', 'Drafts', 'مسودات')),
-              _filterChip('full', tr('Complètes', 'Full', 'مكتملة العدد')),
-              _filterChip('completed', tr('Terminées', 'Completed', 'منتهية')),
-              _filterChip('cancelled', tr('Annulées', 'Cancelled', 'ملغاة')),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
+        _buildHeader(),
         Expanded(
           child: RefreshIndicator(
             onRefresh: loadActivities,
             color: AppColors.primary,
-            child: filtered.isEmpty
-                ? ListView(
+            child: CustomScrollView(
               physics: const AlwaysScrollableScrollPhysics(),
-              children: [
-                const SizedBox(height: 100),
-                Center(
-                  child: Text(
-                    tr(
-                      'Aucune activité trouvée.',
-                      'No activities found.',
-                      'لم يتم العثور على أنشطة.',
-                    ),
-                    style: const TextStyle(
-                      color: AppColors.secondaryText,
+              slivers: [
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(16, 18, 16, 12),
+                  sliver: SliverToBoxAdapter(
+                    child: Column(
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _statCard(
+                                tr('Total', 'Total', 'المجموع'),
+                                totalActivities.toString(),
+                                Icons.event_note_outlined,
+                              ),
+                            ),
+                            const SizedBox(width: 9),
+                            Expanded(
+                              child: _statCard(
+                                tr('Publiées', 'Published', 'منشورة'),
+                                countStatus('published'),
+                                Icons.check_circle_outline,
+                              ),
+                            ),
+                            const SizedBox(width: 9),
+                            Expanded(
+                              child: _statCard(
+                                tr('Terminées', 'Completed', 'منتهية'),
+                                countStatus('completed'),
+                                Icons.done_all,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 21),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                tr(
+                                  'Liste des activités',
+                                  'Activities list',
+                                  'قائمة الأنشطة',
+                                ),
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                  color: AppColors.darkGreen,
+                                ),
+                              ),
+                            ),
+                            Text(
+                              '${filtered.length} ${tr('résultats', 'results', 'نتيجة')}',
+                              style: const TextStyle(
+                                color: AppColors.secondaryText,
+                                fontSize: 11,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
                     ),
                   ),
                 ),
-              ],
-            )
-                : ListView.builder(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: 5,
-              ),
-              itemCount:
-              filtered.length + (currentPage < lastPage ? 1 : 0),
-              itemBuilder: (context, index) {
-                if (index == filtered.length) {
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 16),
+                SliverToBoxAdapter(
+                  child: SizedBox(
+                    height: 43,
+                    child: ListView(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      children: [
+                        _filterChip('all', tr('Toutes', 'All', 'الكل')),
+                        _filterChip(
+                          'published',
+                          tr('Publiées', 'Published', 'منشورة'),
+                        ),
+                        _filterChip(
+                          'draft',
+                          tr('Brouillons', 'Drafts', 'مسودات'),
+                        ),
+                        _filterChip(
+                          'full',
+                          tr('Complètes', 'Full', 'مكتملة العدد'),
+                        ),
+                        _filterChip(
+                          'completed',
+                          tr('Terminées', 'Completed', 'منتهية'),
+                        ),
+                        _filterChip(
+                          'cancelled',
+                          tr('Annulées', 'Cancelled', 'ملغاة'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                if (filtered.isEmpty)
+                  SliverFillRemaining(
+                    hasScrollBody: false,
                     child: Center(
-                      child: isLoadingMore
-                          ? const CircularProgressIndicator()
-                          : OutlinedButton(
-                        onPressed: () {
-                          loadActivities(nextPage: true);
-                        },
-                        child: Text(
-                          tr(
-                            'Charger plus',
-                            'Load more',
-                            'تحميل المزيد',
-                          ),
+                      child: Padding(
+                        padding: const EdgeInsets.all(25),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.event_busy_outlined,
+                              size: 52,
+                              color: AppColors.secondaryText.withValues(
+                                alpha: 0.55,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            Text(
+                              tr(
+                                'Aucune activité trouvée.',
+                                'No activities found.',
+                                'لم يتم العثور على أنشطة.',
+                              ),
+                              style: const TextStyle(
+                                color: AppColors.secondaryText,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
-                  );
-                }
+                  )
+                else
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(16, 15, 16, 10),
+                    sliver: SliverList(
+                      delegate: SliverChildBuilderDelegate(
+                        (context, index) {
+                          if (index == filtered.length) {
+                            return Padding(
+                              padding: const EdgeInsets.symmetric(
+                                vertical: 16,
+                              ),
+                              child: Center(
+                                child: isLoadingMore
+                                    ? const CircularProgressIndicator(
+                                        color: AppColors.primary,
+                                      )
+                                    : OutlinedButton.icon(
+                                        onPressed: () {
+                                          loadActivities(nextPage: true);
+                                        },
+                                        icon: const Icon(
+                                          Icons.expand_more,
+                                        ),
+                                        label: Text(
+                                          tr(
+                                            'Charger plus',
+                                            'Load more',
+                                            'تحميل المزيد',
+                                          ),
+                                        ),
+                                      ),
+                              ),
+                            );
+                          }
 
-                return _activityCard(filtered[index]);
-              },
+                          return _activityCard(filtered[index]);
+                        },
+                        childCount: filtered.length +
+                            (currentPage < lastPage ? 1 : 0),
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ),
         ),
@@ -848,14 +1095,25 @@ class _AdminActivitiesScreenState extends State<AdminActivitiesScreen> {
 
   Widget _statCard(String title, String value, IconData icon) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 13),
+      padding: const EdgeInsets.symmetric(
+        horizontal: 7,
+        vertical: 14,
+      ),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(17),
+        border: Border.all(color: Colors.grey.shade100),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.025),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
       ),
       child: Column(
         children: [
-          Icon(icon, color: AppColors.primary, size: 22),
+          Icon(icon, color: AppColors.primary, size: 21),
           const SizedBox(height: 7),
           Text(
             value,
@@ -865,9 +1123,12 @@ class _AdminActivitiesScreenState extends State<AdminActivitiesScreen> {
               color: AppColors.darkGreen,
             ),
           ),
+          const SizedBox(height: 3),
           Text(
             title,
             textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: const TextStyle(
               fontSize: 10,
               color: AppColors.secondaryText,
@@ -886,11 +1147,21 @@ class _AdminActivitiesScreenState extends State<AdminActivitiesScreen> {
       child: ChoiceChip(
         label: Text(label),
         selected: selected,
+        showCheckmark: false,
         selectedColor: AppColors.primary,
         backgroundColor: Colors.white,
+        side: BorderSide(
+          color: selected
+              ? AppColors.primary
+              : Colors.grey.shade200,
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+        ),
         labelStyle: TextStyle(
           color: selected ? Colors.white : AppColors.darkGreen,
           fontWeight: FontWeight.w600,
+          fontSize: 12,
         ),
         onSelected: (_) {
           setState(() => selectedFilter = value);
@@ -908,39 +1179,45 @@ class _AdminActivitiesScreenState extends State<AdminActivitiesScreen> {
       margin: const EdgeInsets.only(bottom: 17),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(17),
+        borderRadius: BorderRadius.circular(19),
+        border: Border.all(color: Colors.grey.shade100),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.045),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
+            color: Colors.black.withValues(alpha: 0.035),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
           ),
         ],
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(17),
+        borderRadius: BorderRadius.circular(19),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Large activity image at the top.
             SizedBox(
               width: double.infinity,
-              height: 190,
+              height: 185,
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  _activityImage(activity),
+                  _activityImage(activity, height: 185),
                   Positioned(
                     top: 12,
                     right: 12,
                     child: Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 11,
-                        vertical: 6,
+                        horizontal: 12,
+                        vertical: 7,
                       ),
                       decoration: BoxDecoration(
                         color: statusColor,
                         borderRadius: BorderRadius.circular(20),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.12),
+                            blurRadius: 6,
+                          ),
+                        ],
                       ),
                       child: Text(
                         statusLabel(status),
@@ -955,8 +1232,6 @@ class _AdminActivitiesScreenState extends State<AdminActivitiesScreen> {
                 ],
               ),
             ),
-
-            // Activity information below the image.
             Padding(
               padding: const EdgeInsets.all(15),
               child: Column(
@@ -971,14 +1246,22 @@ class _AdminActivitiesScreenState extends State<AdminActivitiesScreen> {
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                            fontSize: 17,
+                            fontSize: 16,
                             fontWeight: FontWeight.bold,
                             color: AppColors.darkGreen,
                           ),
                         ),
                       ),
+                      const SizedBox(width: 5),
                       PopupMenuButton<String>(
                         tooltip: tr('Options', 'Options', 'خيارات'),
+                        icon: const Icon(
+                          Icons.more_vert,
+                          color: AppColors.secondaryText,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
                         onSelected: (value) {
                           if (value == 'details') {
                             showDetails(activity);
@@ -989,18 +1272,29 @@ class _AdminActivitiesScreenState extends State<AdminActivitiesScreen> {
                         itemBuilder: (_) => [
                           PopupMenuItem(
                             value: 'details',
-                            child: Text(
-                              tr(
-                                'Voir les détails',
-                                'View details',
-                                'عرض التفاصيل',
-                              ),
+                            child: Row(
+                              children: [
+                                const Icon(
+                                  Icons.visibility_outlined,
+                                  size: 18,
+                                ),
+                                const SizedBox(width: 9),
+                                Text(
+                                  tr(
+                                    'Voir les détails',
+                                    'View details',
+                                    'عرض التفاصيل',
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                           if (!isTerminal) ...[
                             PopupMenuItem(
                               value: 'published',
-                              child: Text(tr('Publier', 'Publish', 'نشر')),
+                              child: Text(
+                                tr('Publier', 'Publish', 'نشر'),
+                              ),
                             ),
                             PopupMenuItem(
                               value: 'draft',
@@ -1047,9 +1341,7 @@ class _AdminActivitiesScreenState extends State<AdminActivitiesScreen> {
                       ),
                     ],
                   ),
-
-                  const SizedBox(height: 5),
-
+                  const SizedBox(height: 6),
                   Row(
                     children: [
                       const Icon(
@@ -1069,9 +1361,7 @@ class _AdminActivitiesScreenState extends State<AdminActivitiesScreen> {
                       ),
                     ],
                   ),
-
-                  const SizedBox(height: 12),
-
+                  const SizedBox(height: 13),
                   Wrap(
                     spacing: 7,
                     runSpacing: 7,
@@ -1086,13 +1376,12 @@ class _AdminActivitiesScreenState extends State<AdminActivitiesScreen> {
                       ),
                     ],
                   ),
-
                   const SizedBox(height: 13),
-
-                  const Divider(height: 1),
-
+                  Divider(
+                    height: 1,
+                    color: Colors.grey.shade200,
+                  ),
                   const SizedBox(height: 12),
-
                   Row(
                     children: [
                       const Icon(
@@ -1125,12 +1414,11 @@ class _AdminActivitiesScreenState extends State<AdminActivitiesScreen> {
                       ),
                     ],
                   ),
-
-                  const SizedBox(height: 8),
-
+                  const SizedBox(height: 12),
                   SizedBox(
                     width: double.infinity,
-                    child: TextButton.icon(
+                    height: 43,
+                    child: OutlinedButton.icon(
                       onPressed: () => showDetails(activity),
                       icon: const Icon(
                         Icons.visibility_outlined,
@@ -1141,6 +1429,15 @@ class _AdminActivitiesScreenState extends State<AdminActivitiesScreen> {
                           'Consulter les détails',
                           'View details',
                           'عرض التفاصيل',
+                        ),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.primary,
+                        side: BorderSide(
+                          color: AppColors.primary.withValues(alpha: 0.35),
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
                         ),
                       ),
                     ),
@@ -1156,13 +1453,14 @@ class _AdminActivitiesScreenState extends State<AdminActivitiesScreen> {
 
   Widget _infoChip(IconData icon, String label) {
     return Container(
+      constraints: const BoxConstraints(maxWidth: 220),
       padding: const EdgeInsets.symmetric(
         horizontal: 9,
-        vertical: 6,
+        vertical: 7,
       ),
       decoration: BoxDecoration(
         color: AppColors.background,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(9),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
