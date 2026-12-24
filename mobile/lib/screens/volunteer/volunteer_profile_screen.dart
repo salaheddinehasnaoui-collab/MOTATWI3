@@ -1,8 +1,10 @@
-
 import 'package:flutter/material.dart';
 
+import '../../models/user_model.dart';
 import '../../services/api_service.dart';
 import '../../theme/app_colors.dart';
+import '../../widgets/common/custom_card.dart';
+import '../../widgets/common/error_widget.dart';
 import '../welcome_screen.dart';
 import 'volunteer_skills_screen.dart';
 
@@ -15,14 +17,10 @@ const Color _greyText = Color(0xFF6B7280);
 class VolunteerProfileScreen extends StatefulWidget {
   final String selectedLanguage;
 
-  const VolunteerProfileScreen({
-    super.key,
-    this.selectedLanguage = 'Français',
-  });
+  const VolunteerProfileScreen({super.key, this.selectedLanguage = 'Français'});
 
   @override
-  State<VolunteerProfileScreen> createState() =>
-      _VolunteerProfileScreenState();
+  State<VolunteerProfileScreen> createState() => _VolunteerProfileScreenState();
 }
 
 class _VolunteerProfileScreenState extends State<VolunteerProfileScreen> {
@@ -30,7 +28,8 @@ class _VolunteerProfileScreenState extends State<VolunteerProfileScreen> {
   bool isLoggingOut = false;
   String? errorMessage;
 
-  Map<String, dynamic> user = {};
+  UserModel user = const UserModel(nom: '', email: '');
+  Map<String, dynamic> userData = {};
   Map<String, dynamic> profile = {};
 
   bool get isArabic => widget.selectedLanguage == 'العربية';
@@ -62,7 +61,8 @@ class _VolunteerProfileScreenState extends State<VolunteerProfileScreen> {
 
     if (response['success'] != true) {
       setState(() {
-        errorMessage = response['message']?.toString() ??
+        errorMessage =
+            response['message']?.toString() ??
             tr(
               'Impossible de charger votre profil.',
               'Unable to load your profile.',
@@ -88,9 +88,10 @@ class _VolunteerProfileScreenState extends State<VolunteerProfileScreen> {
     }
 
     setState(() {
-      user = data['user'] is Map
+      userData = data['user'] is Map
           ? Map<String, dynamic>.from(data['user'])
           : <String, dynamic>{};
+      user = UserModel.fromJson(userData);
 
       profile = data['profile'] is Map
           ? Map<String, dynamic>.from(data['profile'])
@@ -103,29 +104,26 @@ class _VolunteerProfileScreenState extends State<VolunteerProfileScreen> {
   // USER INFORMATION
 
   String get fullName {
-    final firstName = user['prenom']?.toString() ?? '';
-    final lastName = user['nom']?.toString() ?? '';
-
-    final name = '$firstName $lastName'.trim();
-
-    return name.isEmpty
+    return user.fullName.isEmpty
         ? tr('Bénévole', 'Volunteer', 'متطوع')
-        : name;
+        : user.fullName;
   }
 
   String get email {
-    return user['email']?.toString() ??
-        tr('Non renseigné', 'Not provided', 'غير متوفر');
+    return user.email.isNotEmpty
+        ? user.email
+        : tr('Non renseigné', 'Not provided', 'غير متوفر');
   }
 
   String get phone {
-    return user['telephone']?.toString() ??
-        tr('Non renseigné', 'Not provided', 'غير متوفر');
+    return user.telephone?.isNotEmpty == true
+        ? user.telephone!
+        : tr('Non renseigné', 'Not provided', 'غير متوفر');
   }
 
   String get initials {
-    final firstName = user['prenom']?.toString() ?? '';
-    final lastName = user['nom']?.toString() ?? '';
+    final firstName = user.prenom;
+    final lastName = user.nom;
 
     final first = firstName.isNotEmpty ? firstName[0] : '';
     final last = lastName.isNotEmpty ? lastName[0] : '';
@@ -136,19 +134,20 @@ class _VolunteerProfileScreenState extends State<VolunteerProfileScreen> {
   }
 
   String? get photoUrl {
-    dynamic value = user['photo'];
+    dynamic value =
+        userData['photo'] ?? userData['image'] ?? userData['avatar'];
 
     if (value is Map) {
       value = value['url'] ?? value['path'];
     }
 
+    value ??= user.image;
     if (value == null) return null;
 
     final url = value.toString().trim();
     final uri = Uri.tryParse(url);
 
-    if (uri == null ||
-        (uri.scheme != 'http' && uri.scheme != 'https')) {
+    if (uri == null || (uri.scheme != 'http' && uri.scheme != 'https')) {
       return null;
     }
 
@@ -156,7 +155,7 @@ class _VolunteerProfileScreenState extends State<VolunteerProfileScreen> {
   }
 
   int? getCount(String key) {
-    final value = profile[key] ?? user[key];
+    final value = profile[key] ?? userData[key];
 
     if (value == null) return null;
 
@@ -169,9 +168,8 @@ class _VolunteerProfileScreenState extends State<VolunteerProfileScreen> {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => VolunteerSkillsScreen(
-          selectedLanguage: widget.selectedLanguage,
-        ),
+        builder: (_) =>
+            VolunteerSkillsScreen(selectedLanguage: widget.selectedLanguage),
       ),
     );
   }
@@ -202,22 +200,16 @@ class _VolunteerProfileScreenState extends State<VolunteerProfileScreen> {
           ),
           actions: [
             TextButton(
-              onPressed: () =>
-                  Navigator.pop(dialogContext, false),
-              child: Text(
-                tr('Annuler', 'Cancel', 'إلغاء'),
-              ),
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: Text(tr('Annuler', 'Cancel', 'إلغاء')),
             ),
             ElevatedButton(
-              onPressed: () =>
-                  Navigator.pop(dialogContext, true),
+              onPressed: () => Navigator.pop(dialogContext, true),
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.error,
                 foregroundColor: Colors.white,
               ),
-              child: Text(
-                tr('Déconnexion', 'Logout', 'تسجيل الخروج'),
-              ),
+              child: Text(tr('Déconnexion', 'Logout', 'تسجيل الخروج')),
             ),
           ],
         );
@@ -237,9 +229,7 @@ class _VolunteerProfileScreenState extends State<VolunteerProfileScreen> {
 
       Navigator.pushAndRemoveUntil(
         context,
-        MaterialPageRoute(
-          builder: (_) => const WelcomeScreen(),
-        ),
+        MaterialPageRoute(builder: (_) => const WelcomeScreen()),
         (route) => false,
       );
     } else {
@@ -271,16 +261,13 @@ class _VolunteerProfileScreenState extends State<VolunteerProfileScreen> {
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        border: Border.all(
-          color: const Color(0xFF55D58A),
-          width: 3,
-        ),
+        border: Border.all(color: const Color(0xFF55D58A), width: 3),
       ),
       child: CircleAvatar(
         radius: 48,
         backgroundColor: _lightGreen,
         backgroundImage: url != null ? NetworkImage(url) : null,
-        onBackgroundImageError: url != null ? (_, __) {} : null,
+        onBackgroundImageError: url != null ? (_, _) {} : null,
         child: url == null
             ? Text(
                 initials,
@@ -354,16 +341,11 @@ class _VolunteerProfileScreenState extends State<VolunteerProfileScreen> {
     required IconData icon,
   }) {
     return Container(
-      padding: const EdgeInsets.symmetric(
-        vertical: 14,
-        horizontal: 5,
-      ),
+      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 5),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: const Color(0xFFEFF2EF),
-        ),
+        border: Border.all(color: const Color(0xFFEFF2EF)),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withAlpha(10),
@@ -403,19 +385,17 @@ class _VolunteerProfileScreenState extends State<VolunteerProfileScreen> {
   // INFORMATION CARD
 
   Widget buildInformationCard() {
-    return Container(
+    return CustomCard(
       padding: const EdgeInsets.all(17),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withAlpha(10),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+      backgroundColor: Colors.white,
+      borderRadius: 18,
+      boxShadow: [
+        BoxShadow(
+          color: Colors.black.withAlpha(10),
+          blurRadius: 12,
+          offset: const Offset(0, 4),
+        ),
+      ],
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -450,11 +430,7 @@ class _VolunteerProfileScreenState extends State<VolunteerProfileScreen> {
     );
   }
 
-  Widget _informationRow(
-    IconData icon,
-    String label,
-    String value,
-  ) {
+  Widget _informationRow(IconData icon, String label, String value) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -465,11 +441,7 @@ class _VolunteerProfileScreenState extends State<VolunteerProfileScreen> {
             color: _lightGreen,
             shape: BoxShape.circle,
           ),
-          child: Icon(
-            icon,
-            color: _profileGreen,
-            size: 19,
-          ),
+          child: Icon(icon, color: _profileGreen, size: 19),
         ),
         const SizedBox(width: 12),
         Expanded(
@@ -478,10 +450,7 @@ class _VolunteerProfileScreenState extends State<VolunteerProfileScreen> {
             children: [
               Text(
                 label,
-                style: const TextStyle(
-                  color: _greyText,
-                  fontSize: 12,
-                ),
+                style: const TextStyle(color: _greyText, fontSize: 12),
               ),
               const SizedBox(height: 4),
               Text(
@@ -502,18 +471,17 @@ class _VolunteerProfileScreenState extends State<VolunteerProfileScreen> {
   // MENU
 
   Widget buildMenu() {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withAlpha(10),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+    return CustomCard(
+      padding: EdgeInsets.zero,
+      backgroundColor: Colors.white,
+      borderRadius: 18,
+      boxShadow: [
+        BoxShadow(
+          color: Colors.black.withAlpha(10),
+          blurRadius: 12,
+          offset: const Offset(0, 4),
+        ),
+      ],
       child: Column(
         children: [
           _buildMenuItem(
@@ -558,10 +526,7 @@ class _VolunteerProfileScreenState extends State<VolunteerProfileScreen> {
     final color = isLogout ? AppColors.error : _profileGreen;
 
     return ListTile(
-      contentPadding: const EdgeInsets.symmetric(
-        horizontal: 16,
-        vertical: 7,
-      ),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
       leading: Container(
         width: 42,
         height: 42,
@@ -581,10 +546,7 @@ class _VolunteerProfileScreenState extends State<VolunteerProfileScreen> {
       ),
       subtitle: Text(
         subtitle,
-        style: const TextStyle(
-          color: _greyText,
-          fontSize: 11,
-        ),
+        style: const TextStyle(color: _greyText, fontSize: 11),
       ),
       trailing: isLogout && isLoggingOut
           ? const SizedBox(
@@ -606,43 +568,16 @@ class _VolunteerProfileScreenState extends State<VolunteerProfileScreen> {
   // ERROR STATE
 
   Widget buildErrorState() {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(25),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(
-              Icons.cloud_off_outlined,
-              size: 55,
-              color: _greyText,
-            ),
-            const SizedBox(height: 15),
-            Text(
-              errorMessage ??
-                  tr(
-                    'Impossible de charger votre profil.',
-                    'Unable to load your profile.',
-                    'تعذر تحميل ملفك الشخصي.',
-                  ),
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: _greyText),
-            ),
-            const SizedBox(height: 18),
-            ElevatedButton.icon(
-              onPressed: loadProfile,
-              icon: const Icon(Icons.refresh),
-              label: Text(
-                tr('Réessayer', 'Retry', 'إعادة المحاولة'),
-              ),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: _profileGreen,
-                foregroundColor: Colors.white,
-              ),
-            ),
-          ],
-        ),
-      ),
+    return AppErrorWidget(
+      message:
+          errorMessage ??
+          tr(
+            'Impossible de charger votre profil.',
+            'Unable to load your profile.',
+            'تعذر تحميل ملفك الشخصي.',
+          ),
+      onRetry: loadProfile,
+      retryText: tr('Réessayer', 'Retry', 'إعادة المحاولة'),
     );
   }
 
@@ -659,10 +594,7 @@ class _VolunteerProfileScreenState extends State<VolunteerProfileScreen> {
       ),
       decoration: const BoxDecoration(
         gradient: LinearGradient(
-          colors: [
-            Color(0xFF237A57),
-            Color(0xFF18563D),
-          ],
+          colors: [Color(0xFF237A57), Color(0xFF18563D)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -764,10 +696,7 @@ class _VolunteerProfileScreenState extends State<VolunteerProfileScreen> {
                 Text(
                   email,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: _greyText,
-                    fontSize: 13,
-                  ),
+                  style: const TextStyle(color: _greyText, fontSize: 13),
                 ),
                 const SizedBox(height: 11),
                 Container(
@@ -849,27 +778,22 @@ class _VolunteerProfileScreenState extends State<VolunteerProfileScreen> {
   Widget build(BuildContext context) {
     return Theme(
       data: Theme.of(context).copyWith(
-        textTheme: Theme.of(context).textTheme.apply(
-              fontFamily: isArabic ? 'Cairo' : 'Inter',
-            ),
-        primaryTextTheme: Theme.of(context).primaryTextTheme.apply(
-              fontFamily: isArabic ? 'Cairo' : 'Inter',
-            ),
+        textTheme: Theme.of(context).textTheme
+            .apply(fontFamily: isArabic ? 'Cairo' : 'Inter'),
+        primaryTextTheme: Theme.of(context).primaryTextTheme
+            .apply(fontFamily: isArabic ? 'Cairo' : 'Inter'),
       ),
       child: Directionality(
-        textDirection:
-            isArabic ? TextDirection.rtl : TextDirection.ltr,
+        textDirection: isArabic ? TextDirection.rtl : TextDirection.ltr,
         child: Scaffold(
           backgroundColor: _pageBackground,
           body: isLoading
               ? const Center(
-                  child: CircularProgressIndicator(
-                    color: _profileGreen,
-                  ),
+                  child: CircularProgressIndicator(color: _profileGreen),
                 )
               : errorMessage != null
-                  ? buildErrorState()
-                  : buildProfileContent(),
+              ? buildErrorState()
+              : buildProfileContent(),
         ),
       ),
     );

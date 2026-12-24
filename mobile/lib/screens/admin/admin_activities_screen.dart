@@ -1,20 +1,17 @@
-
 import 'package:flutter/material.dart';
 
+import '../../models/activity_model.dart';
 import '../../services/api_service.dart';
 import '../../theme/app_colors.dart';
+import '../../widgets/common/custom_card.dart';
 
 class AdminActivitiesScreen extends StatefulWidget {
   final String selectedLanguage;
 
-  const AdminActivitiesScreen({
-    super.key,
-    this.selectedLanguage = 'Français',
-  });
+  const AdminActivitiesScreen({super.key, this.selectedLanguage = 'Français'});
 
   @override
-  State<AdminActivitiesScreen> createState() =>
-      _AdminActivitiesScreenState();
+  State<AdminActivitiesScreen> createState() => _AdminActivitiesScreenState();
 }
 
 class _AdminActivitiesScreenState extends State<AdminActivitiesScreen> {
@@ -51,21 +48,7 @@ class _AdminActivitiesScreenState extends State<AdminActivitiesScreen> {
   }
 
   String? getActivityImageUrl(Map<String, dynamic> activity) {
-    final raw = (
-      activity['image_url'] ?? activity['image']
-    )?.toString().trim();
-
-    if (raw == null || raw.isEmpty) return null;
-
-    final uri = Uri.tryParse(raw);
-
-    if (uri == null ||
-        !uri.hasScheme ||
-        (uri.scheme != 'http' && uri.scheme != 'https')) {
-      return null;
-    }
-
-    return raw;
+    return ActivityModel.fromJson(activity).imageUrl;
   }
 
   Widget _imagePlaceholder({double height = 190}) {
@@ -98,10 +81,7 @@ class _AdminActivitiesScreenState extends State<AdminActivitiesScreen> {
     );
   }
 
-  Widget _activityImage(
-    Map<String, dynamic> activity, {
-    double height = 190,
-  }) {
+  Widget _activityImage(Map<String, dynamic> activity, {double height = 190}) {
     final imageUrl = getActivityImageUrl(activity);
 
     if (imageUrl == null) {
@@ -121,9 +101,7 @@ class _AdminActivitiesScreenState extends State<AdminActivitiesScreen> {
           width: double.infinity,
           color: AppColors.primary.withValues(alpha: 0.06),
           child: const Center(
-            child: CircularProgressIndicator(
-              color: AppColors.primary,
-            ),
+            child: CircularProgressIndicator(color: AppColors.primary),
           ),
         );
       },
@@ -180,13 +158,15 @@ class _AdminActivitiesScreenState extends State<AdminActivitiesScreen> {
   }
 
   String getActivityTitle(Map<String, dynamic> activity) {
-    return activity['titre']?.toString() ??
-        activity['title']?.toString() ??
-        tr('Activité sans titre', 'Untitled activity', 'نشاط بدون عنوان');
+    final title = ActivityModel.fromJson(activity)
+        .localizedTitle(widget.selectedLanguage);
+    return title.isNotEmpty
+        ? title
+        : tr('Activité sans titre', 'Untitled activity', 'نشاط بدون عنوان');
   }
 
   String getAssociationName(Map<String, dynamic> activity) {
-    final association = asMap(activity['association']);
+    final association = ActivityModel.fromJson(activity).association ?? {};
 
     return association['nom']?.toString() ??
         tr(
@@ -197,44 +177,33 @@ class _AdminActivitiesScreenState extends State<AdminActivitiesScreen> {
   }
 
   String getCityName(Map<String, dynamic> activity) {
-    final city = asMap(activity['city']);
-
-    final key = isArabic
-        ? 'nom_ar'
-        : isEnglish
-            ? 'nom_en'
-            : 'nom_fr';
-
-    return city[key]?.toString() ??
-        city['nom_fr']?.toString() ??
-        tr('Ville non renseignée', 'City not specified', 'المدينة غير محددة');
+    final name = ActivityModel.fromJson(activity)
+        .localizedCityName(widget.selectedLanguage);
+    return name.isNotEmpty
+        ? name
+        : tr('Ville non renseignée', 'City not specified', 'المدينة غير محددة');
   }
 
   String getCategoryName(Map<String, dynamic> activity) {
-    final category = asMap(activity['category']);
-
-    final key = isArabic
-        ? 'nom_ar'
-        : isEnglish
-            ? 'nom_en'
-            : 'nom_fr';
-
-    return category[key]?.toString() ??
-        category['nom_fr']?.toString() ??
-        tr(
-          'Catégorie non renseignée',
-          'Category not specified',
-          'الفئة غير محددة',
-        );
+    final name = ActivityModel.fromJson(activity)
+        .localizedCategoryName(widget.selectedLanguage);
+    return name.isNotEmpty
+        ? name
+        : tr(
+            'Catégorie non renseignée',
+            'Category not specified',
+            'الفئة غير محددة',
+          );
   }
 
   String getActivityDate(Map<String, dynamic> activity) {
-    return formatDate(activity['date_debut']);
+    final date = ActivityModel.fromJson(activity).formattedDate;
+    return date.isNotEmpty ? date : formatDate(activity['date_debut']);
   }
 
   bool isTerminalActivity(Map<String, dynamic> activity) {
-    final status = activity['statut']?.toString();
-    return status == 'completed' || status == 'cancelled';
+    final model = ActivityModel.fromJson(activity);
+    return model.isCancelled || model.statut == 'completed';
   }
 
   @override
@@ -263,9 +232,7 @@ class _AdminActivitiesScreenState extends State<AdminActivitiesScreen> {
     try {
       final page = nextPage ? currentPage + 1 : 1;
 
-      final response = await ApiService.get(
-        'admin/activities?page=$page',
-      );
+      final response = await ApiService.get('admin/activities?page=$page');
 
       if (!mounted) return;
 
@@ -274,8 +241,7 @@ class _AdminActivitiesScreenState extends State<AdminActivitiesScreen> {
         final paginator = asMap(data['activities']);
         final list = asList(paginator['data']);
 
-        final newActivities =
-            list.map((item) => asMap(item)).toList();
+        final newActivities = list.map((item) => asMap(item)).toList();
 
         setState(() {
           if (nextPage) {
@@ -284,19 +250,15 @@ class _AdminActivitiesScreenState extends State<AdminActivitiesScreen> {
             activities = newActivities;
           }
 
-          currentPage = int.tryParse(
-                paginator['current_page']?.toString() ?? '',
-              ) ??
-              page;
+          currentPage =
+              int.tryParse(paginator['current_page']?.toString() ?? '') ?? page;
 
-          lastPage = int.tryParse(
-                paginator['last_page']?.toString() ?? '',
-              ) ??
+          lastPage =
+              int.tryParse(paginator['last_page']?.toString() ?? '') ??
               currentPage;
 
-          totalActivities = int.tryParse(
-                paginator['total']?.toString() ?? '',
-              ) ??
+          totalActivities =
+              int.tryParse(paginator['total']?.toString() ?? '') ??
               activities.length;
 
           isLoading = false;
@@ -353,9 +315,7 @@ class _AdminActivitiesScreenState extends State<AdminActivitiesScreen> {
         content: Text(message),
         backgroundColor: error ? AppColors.error : AppColors.primary,
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
     );
   }
@@ -436,10 +396,9 @@ class _AdminActivitiesScreenState extends State<AdminActivitiesScreen> {
     if (id == null) return;
 
     try {
-      final response = await ApiService.put(
-        'admin/activities/$id/status',
-        {'statut': newStatus},
-      );
+      final response = await ApiService.put('admin/activities/$id/status', {
+        'statut': newStatus,
+      });
 
       if (!mounted) return;
 
@@ -576,14 +535,9 @@ class _AdminActivitiesScreenState extends State<AdminActivitiesScreen> {
                       left: 10,
                       child: IconButton(
                         onPressed: () => Navigator.pop(dialogContext),
-                        icon: const Icon(
-                          Icons.close,
-                          color: Colors.white,
-                        ),
+                        icon: const Icon(Icons.close, color: Colors.white),
                         style: IconButton.styleFrom(
-                          backgroundColor: Colors.black.withValues(
-                            alpha: 0.4,
-                          ),
+                          backgroundColor: Colors.black.withValues(alpha: 0.4),
                         ),
                       ),
                     ),
@@ -654,11 +608,7 @@ class _AdminActivitiesScreenState extends State<AdminActivitiesScreen> {
                         const SizedBox(height: 5),
                         Text(
                           activity['adresse']?.toString() ??
-                              tr(
-                                'Non renseignée',
-                                'Not specified',
-                                'غير محدد',
-                              ),
+                              tr('Non renseignée', 'Not specified', 'غير محدد'),
                           style: const TextStyle(
                             color: AppColors.secondaryText,
                             height: 1.5,
@@ -715,21 +665,13 @@ class _AdminActivitiesScreenState extends State<AdminActivitiesScreen> {
     );
   }
 
-  Widget _detail(
-    IconData icon,
-    String value, {
-    Color? color,
-  }) {
+  Widget _detail(IconData icon, String value, {Color? color}) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 11),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(
-            icon,
-            color: color ?? AppColors.primary,
-            size: 18,
-          ),
+          Icon(icon, color: color ?? AppColors.primary, size: 18),
           const SizedBox(width: 9),
           Expanded(
             child: Text(
@@ -751,12 +693,10 @@ class _AdminActivitiesScreenState extends State<AdminActivitiesScreen> {
 
     return Theme(
       data: Theme.of(context).copyWith(
-        textTheme: Theme.of(context).textTheme.apply(
-          fontFamily: isArabic ? 'Cairo' : 'Inter',
-        ),
-        primaryTextTheme: Theme.of(context).primaryTextTheme.apply(
-          fontFamily: isArabic ? 'Cairo' : 'Inter',
-        ),
+        textTheme: Theme.of(context).textTheme
+            .apply(fontFamily: isArabic ? 'Cairo' : 'Inter'),
+        primaryTextTheme: Theme.of(context).primaryTextTheme
+            .apply(fontFamily: isArabic ? 'Cairo' : 'Inter'),
       ),
       child: Directionality(
         textDirection: isArabic ? TextDirection.rtl : TextDirection.ltr,
@@ -764,13 +704,11 @@ class _AdminActivitiesScreenState extends State<AdminActivitiesScreen> {
           backgroundColor: AppColors.background,
           body: isLoading
               ? const Center(
-                  child: CircularProgressIndicator(
-                    color: AppColors.primary,
-                  ),
+                  child: CircularProgressIndicator(color: AppColors.primary),
                 )
               : hasError && activities.isEmpty
-                  ? _buildError()
-                  : _buildContent(filtered),
+              ? _buildError()
+              : _buildContent(filtered),
         ),
       ),
     );
@@ -784,14 +722,9 @@ class _AdminActivitiesScreenState extends State<AdminActivitiesScreen> {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [
-            Color(0xFF0F5C37),
-            Color(0xFF1B7F4D),
-          ],
+          colors: [Color(0xFF0F5C37), Color(0xFF1B7F4D)],
         ),
-        borderRadius: BorderRadius.vertical(
-          bottom: Radius.circular(25),
-        ),
+        borderRadius: BorderRadius.vertical(bottom: Radius.circular(25)),
       ),
       child: Row(
         children: [
@@ -843,10 +776,7 @@ class _AdminActivitiesScreenState extends State<AdminActivitiesScreen> {
           IconButton(
             onPressed: isLoading ? null : () => loadActivities(),
             tooltip: tr('Actualiser', 'Refresh', 'تحديث'),
-            icon: const Icon(
-              Icons.refresh,
-              color: Colors.white,
-            ),
+            icon: const Icon(Icons.refresh, color: Colors.white),
           ),
         ],
       ),
@@ -893,9 +823,7 @@ class _AdminActivitiesScreenState extends State<AdminActivitiesScreen> {
                   ElevatedButton.icon(
                     onPressed: () => loadActivities(),
                     icon: const Icon(Icons.refresh),
-                    label: Text(
-                      tr('Réessayer', 'Retry', 'إعادة المحاولة'),
-                    ),
+                    label: Text(tr('Réessayer', 'Retry', 'إعادة المحاولة')),
                   ),
                 ],
               ),
@@ -1051,9 +979,7 @@ class _AdminActivitiesScreenState extends State<AdminActivitiesScreen> {
                         (context, index) {
                           if (index == filtered.length) {
                             return Padding(
-                              padding: const EdgeInsets.symmetric(
-                                vertical: 16,
-                              ),
+                              padding: const EdgeInsets.symmetric(vertical: 16),
                               child: Center(
                                 child: isLoadingMore
                                     ? const CircularProgressIndicator(
@@ -1063,9 +989,7 @@ class _AdminActivitiesScreenState extends State<AdminActivitiesScreen> {
                                         onPressed: () {
                                           loadActivities(nextPage: true);
                                         },
-                                        icon: const Icon(
-                                          Icons.expand_more,
-                                        ),
+                                        icon: const Icon(Icons.expand_more),
                                         label: Text(
                                           tr(
                                             'Charger plus',
@@ -1080,8 +1004,8 @@ class _AdminActivitiesScreenState extends State<AdminActivitiesScreen> {
 
                           return _activityCard(filtered[index]);
                         },
-                        childCount: filtered.length +
-                            (currentPage < lastPage ? 1 : 0),
+                        childCount:
+                            filtered.length + (currentPage < lastPage ? 1 : 0),
                       ),
                     ),
                   ),
@@ -1095,10 +1019,7 @@ class _AdminActivitiesScreenState extends State<AdminActivitiesScreen> {
 
   Widget _statCard(String title, String value, IconData icon) {
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 7,
-        vertical: 14,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 14),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(17),
@@ -1151,13 +1072,9 @@ class _AdminActivitiesScreenState extends State<AdminActivitiesScreen> {
         selectedColor: AppColors.primary,
         backgroundColor: Colors.white,
         side: BorderSide(
-          color: selected
-              ? AppColors.primary
-              : Colors.grey.shade200,
+          color: selected ? AppColors.primary : Colors.grey.shade200,
         ),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         labelStyle: TextStyle(
           color: selected ? Colors.white : AppColors.darkGreen,
           fontWeight: FontWeight.w600,
@@ -1175,20 +1092,19 @@ class _AdminActivitiesScreenState extends State<AdminActivitiesScreen> {
     final statusColor = getStatusColor(status);
     final isTerminal = isTerminalActivity(activity);
 
-    return Container(
+    return CustomCard(
       margin: const EdgeInsets.only(bottom: 17),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(19),
-        border: Border.all(color: Colors.grey.shade100),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.035),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+      padding: EdgeInsets.zero,
+      backgroundColor: Colors.white,
+      borderRadius: 19,
+      showBorder: true,
+      boxShadow: [
+        BoxShadow(
+          color: Colors.black.withValues(alpha: 0.035),
+          blurRadius: 12,
+          offset: const Offset(0, 4),
+        ),
+      ],
       child: ClipRRect(
         borderRadius: BorderRadius.circular(19),
         child: Column(
@@ -1274,10 +1190,7 @@ class _AdminActivitiesScreenState extends State<AdminActivitiesScreen> {
                             value: 'details',
                             child: Row(
                               children: [
-                                const Icon(
-                                  Icons.visibility_outlined,
-                                  size: 18,
-                                ),
+                                const Icon(Icons.visibility_outlined, size: 18),
                                 const SizedBox(width: 9),
                                 Text(
                                   tr(
@@ -1292,9 +1205,7 @@ class _AdminActivitiesScreenState extends State<AdminActivitiesScreen> {
                           if (!isTerminal) ...[
                             PopupMenuItem(
                               value: 'published',
-                              child: Text(
-                                tr('Publier', 'Publish', 'نشر'),
-                              ),
+                              child: Text(tr('Publier', 'Publish', 'نشر')),
                             ),
                             PopupMenuItem(
                               value: 'draft',
@@ -1377,10 +1288,7 @@ class _AdminActivitiesScreenState extends State<AdminActivitiesScreen> {
                     ],
                   ),
                   const SizedBox(height: 13),
-                  Divider(
-                    height: 1,
-                    color: Colors.grey.shade200,
-                  ),
+                  Divider(height: 1, color: Colors.grey.shade200),
                   const SizedBox(height: 12),
                   Row(
                     children: [
@@ -1420,10 +1328,7 @@ class _AdminActivitiesScreenState extends State<AdminActivitiesScreen> {
                     height: 43,
                     child: OutlinedButton.icon(
                       onPressed: () => showDetails(activity),
-                      icon: const Icon(
-                        Icons.visibility_outlined,
-                        size: 17,
-                      ),
+                      icon: const Icon(Icons.visibility_outlined, size: 17),
                       label: Text(
                         tr(
                           'Consulter les détails',
@@ -1454,10 +1359,7 @@ class _AdminActivitiesScreenState extends State<AdminActivitiesScreen> {
   Widget _infoChip(IconData icon, String label) {
     return Container(
       constraints: const BoxConstraints(maxWidth: 220),
-      padding: const EdgeInsets.symmetric(
-        horizontal: 9,
-        vertical: 7,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
       decoration: BoxDecoration(
         color: AppColors.background,
         borderRadius: BorderRadius.circular(9),
@@ -1465,11 +1367,7 @@ class _AdminActivitiesScreenState extends State<AdminActivitiesScreen> {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            icon,
-            size: 14,
-            color: AppColors.primary,
-          ),
+          Icon(icon, size: 14, color: AppColors.primary),
           const SizedBox(width: 5),
           Flexible(
             child: Text(

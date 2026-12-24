@@ -1,10 +1,10 @@
-
 import 'package:flutter/material.dart';
 
-import 'volunteer_activity_details_screen.dart';
+import '../../models/activity_model.dart';
 import '../../services/api_service.dart';
+import '../../widgets/volunteer/volunteer_activity_list_card.dart';
+import 'volunteer_activity_details_screen.dart';
 
-const Color _greenDark = Color(0xFF18563D);
 const Color _green = Color(0xFF237A57);
 const Color _greenLight = Color(0xFFE8F4EC);
 const Color _textDark = Color(0xFF18563D);
@@ -26,7 +26,7 @@ class VolunteerActivitiesScreen extends StatefulWidget {
 
 class _VolunteerActivitiesScreenState
     extends State<VolunteerActivitiesScreen> {
-  List<dynamic> activities = [];
+  List<ActivityModel> activities = [];
   List<String> categories = [];
 
   String selectedCategory = '';
@@ -70,20 +70,32 @@ class _VolunteerActivitiesScreenState
         final data = result['data'];
         final response = data is Map ? data['activities'] : null;
 
-        List<dynamic> loadedActivities = [];
+        List<dynamic> rawActivities = [];
 
         if (response is Map && response['data'] is List) {
-          loadedActivities = response['data'];
+          rawActivities = response['data'];
         } else if (response is List) {
-          loadedActivities = response;
+          rawActivities = response;
         }
+
+        final loadedActivities = rawActivities
+            .where((item) => item is Map)
+            .map(
+              (item) => ActivityModel.fromJson(
+                Map<String, dynamic>.from(item as Map),
+              ),
+            )
+            .toList();
 
         final categoryNames = <String>{allCategoryLabel};
 
         for (final activity in loadedActivities) {
-          if (activity is Map) {
-            final name = _localizedName(activity['category']);
-            if (name.isNotEmpty) categoryNames.add(name);
+          final name = activity.localizedCategoryName(
+            widget.selectedLanguage,
+          );
+
+          if (name.isNotEmpty) {
+            categoryNames.add(name);
           }
         }
 
@@ -106,6 +118,7 @@ class _VolunteerActivitiesScreenState
       }
     } catch (_) {
       if (!mounted) return;
+
       setState(() {
         isLoading = false;
         errorMessage = tr(
@@ -117,83 +130,15 @@ class _VolunteerActivitiesScreenState
     }
   }
 
-  String _localizedName(dynamic object) {
-    if (object is! Map) return '';
-
-    String? value;
-
-    if (isArabic) {
-      value = object['nom_ar']?.toString();
-    } else if (isEnglish) {
-      value = object['nom_en']?.toString();
-    } else {
-      value = object['nom_fr']?.toString();
-    }
-
-    value ??= object['nom_fr']?.toString();
-    value ??= object['nom_en']?.toString();
-    value ??= object['nom_ar']?.toString();
-    value ??= object['nom']?.toString();
-    value ??= object['name']?.toString();
-
-    return value ?? '';
-  }
-
-  String _categoryName(dynamic category) => _localizedName(category);
-
-  String _cityName(dynamic city) => _localizedName(city);
-
-  String _formatDate(dynamic value) {
-    if (value == null) {
-      return tr(
-        'Date non disponible',
-        'Date unavailable',
-        'التاريخ غير متوفر',
-      );
-    }
-
-    final date = DateTime.tryParse(value.toString());
-    if (date == null) return value.toString();
-
-    final day = date.day.toString().padLeft(2, '0');
-    final month = date.month.toString().padLeft(2, '0');
-
-    return '$day/$month/${date.year}';
-  }
-
-  String? _imageUrl(dynamic activity) {
-    if (activity is! Map) return null;
-
-    dynamic value = activity['image_url'] ?? activity['image'];
-
-    if (value is Map) {
-      value = value['url'] ?? value['path'];
-    }
-
-    if (value == null) return null;
-
-    final url = value.toString().trim();
-    final uri = Uri.tryParse(url);
-
-    if (uri == null ||
-        (uri.scheme != 'http' && uri.scheme != 'https')) {
-      return null;
-    }
-
-    return url;
-  }
-
-  List<dynamic> get filteredActivities {
+  List<ActivityModel> get filteredActivities {
     return activities.where((activity) {
-      if (activity is! Map) return false;
-
-      final title =
-          (activity['titre'] ?? activity['title'] ?? '')
-              .toString()
-              .toLowerCase();
-
-      final city = _cityName(activity['city']).toLowerCase();
-      final category = _categoryName(activity['category']);
+      final title = activity.titre.toLowerCase();
+      final city = activity
+          .localizedCityName(widget.selectedLanguage)
+          .toLowerCase();
+      final category = activity.localizedCategoryName(
+        widget.selectedLanguage,
+      );
       final query = searchQuery.toLowerCase().trim();
 
       final matchesSearch =
@@ -207,102 +152,16 @@ class _VolunteerActivitiesScreenState
     }).toList();
   }
 
-  IconData _categoryIcon(String category) {
-    final value = category.toLowerCase();
+  void openDetails(ActivityModel activity) {
+    if (activity.id == null) return;
 
-    if (value.contains('environnement') ||
-        value.contains('environment') ||
-        value.contains('nettoyage') ||
-        value.contains('cleaning') ||
-        value.contains('nature') ||
-        value.contains('بيئة')) {
-      return Icons.eco_outlined;
-    }
-
-    if (value.contains('education') ||
-        value.contains('éducation') ||
-        value.contains('تعليم')) {
-      return Icons.menu_book_outlined;
-    }
-
-    if (value.contains('santé') ||
-        value.contains('sante') ||
-        value.contains('health') ||
-        value.contains('صحة')) {
-      return Icons.health_and_safety_outlined;
-    }
-
-    if (value.contains('social') || value.contains('اجتماعي')) {
-      return Icons.volunteer_activism_outlined;
-    }
-
-    return Icons.favorite_border;
-  }
-
-  Widget _imagePlaceholder({double iconSize = 55}) {
-    return Container(
-      color: _greenLight,
-      child: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.volunteer_activism_outlined,
-              size: iconSize,
-              color: _green.withAlpha(150),
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'MOTATWI3',
-              style: TextStyle(
-                color: _green,
-                fontSize: 13,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _activityImage(dynamic activity, {double height = 190}) {
-    final url = _imageUrl(activity);
-
-    return SizedBox(
-      width: double.infinity,
-      height: height,
-      child: url == null
-          ? _imagePlaceholder()
-          : Image.network(
-              url,
-              fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => _imagePlaceholder(),
-              loadingBuilder: (context, child, progress) {
-                if (progress == null) return child;
-
-                return Container(
-                  color: _greenLight,
-                  child: const Center(
-                    child: CircularProgressIndicator(
-                      color: _green,
-                      strokeWidth: 2,
-                    ),
-                  ),
-                );
-              },
-            ),
-    );
-  }
-
-  void openDetails(dynamic activity) {
     Navigator.push(
       context,
       MaterialPageRoute(
         builder: (_) => VolunteerActivityDetailsScreen(
-          activityId: activity['id'].toString(),
+          activityId: activity.id.toString(),
           selectedLanguage: widget.selectedLanguage,
-          initialActivity: Map<String, dynamic>.from(activity),
+          initialActivity: activity.toJson(),
         ),
       ),
     );
@@ -337,7 +196,6 @@ class _VolunteerActivitiesScreenState
     );
   }
 
-  // Header unifié avec les autres pages du bénévole.
   Widget _buildHeader() {
     final safeTop = MediaQuery.of(context).padding.top;
 
@@ -686,192 +544,12 @@ class _VolunteerActivitiesScreenState
 
           final activity = results[index - 1];
 
-          final title = (activity['titre'] ??
-                  tr('Activité', 'Activity', 'نشاط'))
-              .toString();
-
-          final city = _cityName(activity['city']);
-          final category = _categoryName(activity['category']);
-          final date = _formatDate(activity['date_debut']);
-          final places =
-              activity['nombre_places']?.toString() ?? '0';
-
-          return _buildActivityCard(
+          return VolunteerActivityListCard(
             activity: activity,
-            title: title,
-            city: city,
-            category: category,
-            date: date,
-            places: places,
+            language: widget.selectedLanguage,
+            onTap: () => openDetails(activity),
           );
         },
-      ),
-    );
-  }
-
-  Widget _buildActivityCard({
-    required dynamic activity,
-    required String title,
-    required String city,
-    required String category,
-    required String date,
-    required String places,
-  }) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 18),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withAlpha(13),
-            blurRadius: 15,
-            offset: const Offset(0, 5),
-          ),
-        ],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(20),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () => openDetails(activity),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Stack(
-                children: [
-                  _activityImage(activity, height: 185),
-                  if (category.isNotEmpty)
-                    Positioned(
-                      top: 13,
-                      left: isArabic ? null : 13,
-                      right: isArabic ? 13 : null,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 8,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withAlpha(240),
-                          borderRadius: BorderRadius.circular(25),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              _categoryIcon(category),
-                              size: 15,
-                              color: _green,
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              category,
-                              style: const TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.bold,
-                                color: _textDark,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 15, 16, 16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 17,
-                        height: 1.35,
-                        fontWeight: FontWeight.bold,
-                        color: _textDark,
-                      ),
-                    ),
-                    const SizedBox(height: 13),
-                    if (city.isNotEmpty)
-                      _infoRow(Icons.location_on_outlined, city),
-                    _infoRow(Icons.calendar_today_outlined, date),
-                    _infoRow(
-                      Icons.people_outline_rounded,
-                      tr(
-                        '$places places',
-                        '$places places',
-                        '$places أماكن',
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    Container(
-                      height: 1,
-                      color: const Color(0xFFF0F2EF),
-                    ),
-                    const SizedBox(height: 13),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            tr(
-                              'Découvrir cette activité',
-                              'Discover this activity',
-                              'اكتشف هذا النشاط',
-                            ),
-                            style: const TextStyle(
-                              color: _green,
-                              fontSize: 13,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.all(7),
-                          decoration: const BoxDecoration(
-                            color: _greenLight,
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(
-                            isArabic
-                                ? Icons.arrow_back_rounded
-                                : Icons.arrow_forward_rounded,
-                            color: _green,
-                            size: 18,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _infoRow(IconData icon, String text) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 9),
-      child: Row(
-        children: [
-          Icon(icon, size: 17, color: _green),
-          const SizedBox(width: 9),
-          Expanded(
-            child: Text(
-              text,
-              style: const TextStyle(
-                color: _textGrey,
-                fontSize: 12,
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }

@@ -1,12 +1,14 @@
-
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:pdfx/pdfx.dart';
 
+import '../../models/association_model.dart';
+import '../../models/city_model.dart';
 import '../../services/api_service.dart';
 import '../../theme/app_colors.dart';
+import '../../widgets/common/custom_card.dart';
 
 class AdminAssociationsScreen extends StatefulWidget {
   final String selectedLanguage;
@@ -21,8 +23,7 @@ class AdminAssociationsScreen extends StatefulWidget {
       _AdminAssociationsScreenState();
 }
 
-class _AdminAssociationsScreenState
-    extends State<AdminAssociationsScreen> {
+class _AdminAssociationsScreenState extends State<AdminAssociationsScreen> {
   String selectedFilter = 'all';
 
   List<Map<String, dynamic>> associations = [];
@@ -58,15 +59,11 @@ class _AdminAssociationsScreenState
   }
 
   String cityName(Map<String, dynamic> city) {
-    final key = isArabic
-        ? 'nom_ar'
-        : isEnglish
-            ? 'nom_en'
-            : 'nom_fr';
-
-    return city[key]?.toString() ??
-        city['nom_fr']?.toString() ??
-        tr('Ville non renseignée', 'City not specified', 'المدينة غير محددة');
+    final name = CityModel.fromJson(city)
+        .localizedName(widget.selectedLanguage);
+    return name.isNotEmpty
+        ? name
+        : tr('Ville non renseignée', 'City not specified', 'المدينة غير محددة');
   }
 
   String statusLabel(dynamic status) {
@@ -118,9 +115,7 @@ class _AdminAssociationsScreenState
     try {
       final page = nextPage ? currentPage + 1 : 1;
 
-      final response = await ApiService.get(
-        'admin/associations?page=$page',
-      );
+      final response = await ApiService.get('admin/associations?page=$page');
 
       if (!mounted) return;
 
@@ -129,8 +124,7 @@ class _AdminAssociationsScreenState
         final paginator = asMap(data['associations']);
         final list = asList(paginator['data']);
 
-        final newAssociations =
-            list.map((item) => asMap(item)).toList();
+        final newAssociations = list.map((item) => asMap(item)).toList();
 
         setState(() {
           if (nextPage) {
@@ -139,19 +133,15 @@ class _AdminAssociationsScreenState
             associations = newAssociations;
           }
 
-          currentPage = int.tryParse(
-                paginator['current_page']?.toString() ?? '',
-              ) ??
-              page;
+          currentPage =
+              int.tryParse(paginator['current_page']?.toString() ?? '') ?? page;
 
-          lastPage = int.tryParse(
-                paginator['last_page']?.toString() ?? '',
-              ) ??
+          lastPage =
+              int.tryParse(paginator['last_page']?.toString() ?? '') ??
               currentPage;
 
-          totalAssociations = int.tryParse(
-                paginator['total']?.toString() ?? '',
-              ) ??
+          totalAssociations =
+              int.tryParse(paginator['total']?.toString() ?? '') ??
               associations.length;
 
           isLoading = false;
@@ -198,8 +188,7 @@ class _AdminAssociationsScreenState
     if (selectedFilter == 'all') return associations;
 
     return associations.where((association) {
-      return association['statut_verification']?.toString() ==
-          selectedFilter;
+      return association['statut_verification']?.toString() == selectedFilter;
     }).toList();
   }
 
@@ -211,9 +200,7 @@ class _AdminAssociationsScreenState
         content: Text(message),
         backgroundColor: error ? AppColors.error : AppColors.primary,
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
     );
   }
@@ -228,7 +215,8 @@ class _AdminAssociationsScreenState
     if (updatingIds.contains(id.toString())) return;
 
     final isApprove = newStatus == 'verified';
-    final name = association['nom']?.toString() ??
+    final name =
+        association['nom']?.toString() ??
         tr('cette association', 'this association', 'هذه الجمعية');
 
     final confirmed = await showDialog<bool>(
@@ -275,8 +263,9 @@ class _AdminAssociationsScreenState
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
-                backgroundColor:
-                    isApprove ? AppColors.primary : AppColors.error,
+                backgroundColor: isApprove
+                    ? AppColors.primary
+                    : AppColors.error,
                 foregroundColor: Colors.white,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
@@ -378,9 +367,7 @@ class _AdminAssociationsScreenState
     }
   }
 
-  Future<void> showDetails(
-    Map<String, dynamic> association,
-  ) async {
+  Future<void> showDetails(Map<String, dynamic> association) async {
     final id = association['id'];
     if (id == null) return;
 
@@ -388,16 +375,12 @@ class _AdminAssociationsScreenState
       context: context,
       barrierDismissible: false,
       builder: (_) => const Center(
-        child: CircularProgressIndicator(
-          color: AppColors.primary,
-        ),
+        child: CircularProgressIndicator(color: AppColors.primary),
       ),
     );
 
     try {
-      final response = await ApiService.get(
-        'admin/associations/$id',
-      );
+      final response = await ApiService.get('admin/associations/$id');
 
       if (!mounted) return;
 
@@ -407,9 +390,7 @@ class _AdminAssociationsScreenState
         final data = asMap(response['data']);
         final details = asMap(data['association']);
 
-        showDetailsDialog(
-          details.isNotEmpty ? details : association,
-        );
+        showDetailsDialog(details.isNotEmpty ? details : association);
       } else {
         showMessage(
           response['message']?.toString() ??
@@ -481,13 +462,15 @@ class _AdminAssociationsScreenState
     try {
       final uri = Uri.parse(documentUrl);
 
-      final response = await http.get(
-        uri,
-        headers: {
-          'Accept': 'application/pdf,image/*',
-          'Authorization': 'Bearer $token',
-        },
-      ).timeout(const Duration(seconds: 40));
+      final response = await http
+          .get(
+            uri,
+            headers: {
+              'Accept': 'application/pdf,image/*',
+              'Authorization': 'Bearer $token',
+            },
+          )
+          .timeout(const Duration(seconds: 40));
 
       if (!mounted) return;
 
@@ -495,14 +478,14 @@ class _AdminAssociationsScreenState
         throw Exception('HTTP ${response.statusCode}');
       }
 
-      final contentType =
-          response.headers['content-type']?.toLowerCase() ?? '';
+      final contentType = response.headers['content-type']?.toLowerCase() ?? '';
 
       final path = uri.path.toLowerCase();
 
       final isPdf = contentType.contains('pdf') || path.endsWith('.pdf');
 
-      final isImage = contentType.startsWith('image/') ||
+      final isImage =
+          contentType.startsWith('image/') ||
           path.endsWith('.jpg') ||
           path.endsWith('.jpeg') ||
           path.endsWith('.png') ||
@@ -549,16 +532,13 @@ class _AdminAssociationsScreenState
     final city = asMap(association['city']);
     final members = asList(association['members']);
 
-    final status = statusLabel(
-      association['statut_verification'],
-    );
+    final status = statusLabel(association['statut_verification']);
 
-    final documentPath =
-        association['document_verification']?.toString() ?? '';
+    final documentPath = association['document_verification']?.toString() ?? '';
 
     final hasDocument =
         association['has_verification_document'] == true ||
-            documentPath.isNotEmpty;
+        documentPath.isNotEmpty;
 
     final idKey = association['id']?.toString() ?? '';
     final isDocumentLoading = loadingDocumentIds.contains(idKey);
@@ -574,10 +554,7 @@ class _AdminAssociationsScreenState
           contentPadding: const EdgeInsets.fromLTRB(22, 10, 22, 8),
           title: Row(
             children: [
-              const Icon(
-                Icons.business_outlined,
-                color: AppColors.primary,
-              ),
+              const Icon(Icons.business_outlined, color: AppColors.primary),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
@@ -603,10 +580,7 @@ class _AdminAssociationsScreenState
                     Icons.email_outlined,
                     association['email']?.toString() ?? '-',
                   ),
-                  _detail(
-                    Icons.location_on_outlined,
-                    cityName(city),
-                  ),
+                  _detail(Icons.location_on_outlined, cityName(city)),
                   _detail(
                     Icons.home_outlined,
                     association['adresse']?.toString() ?? '-',
@@ -618,9 +592,7 @@ class _AdminAssociationsScreenState
                   _detail(
                     Icons.info_outline,
                     status,
-                    color: statusColor(
-                      association['statut_verification'],
-                    ),
+                    color: statusColor(association['statut_verification']),
                   ),
                   const Divider(height: 25),
                   Text(
@@ -715,27 +687,23 @@ class _AdminAssociationsScreenState
                       final user = asMap(member['user']);
 
                       final name =
-                          '${user['prenom'] ?? ''} ${user['nom'] ?? ''}'
-                              .trim();
+                          '${user['prenom'] ?? ''} ${user['nom'] ?? ''}'.trim();
 
                       return ListTile(
                         contentPadding: EdgeInsets.zero,
                         leading: CircleAvatar(
-                          backgroundColor:
-                              AppColors.primary.withValues(alpha: 0.10),
+                          backgroundColor: AppColors.primary.withValues(
+                            alpha: 0.10,
+                          ),
                           child: const Icon(
                             Icons.person_outline,
                             color: AppColors.primary,
                           ),
                         ),
                         title: Text(
-                          name.isEmpty
-                              ? tr('Membre', 'Member', 'عضو')
-                              : name,
+                          name.isEmpty ? tr('Membre', 'Member', 'عضو') : name,
                         ),
-                        subtitle: Text(
-                          user['email']?.toString() ?? '',
-                        ),
+                        subtitle: Text(user['email']?.toString() ?? ''),
                       );
                     }),
                   ],
@@ -754,21 +722,13 @@ class _AdminAssociationsScreenState
     );
   }
 
-  Widget _detail(
-    IconData icon,
-    String value, {
-    Color? color,
-  }) {
+  Widget _detail(IconData icon, String value, {Color? color}) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 13),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(
-            icon,
-            color: color ?? AppColors.primary,
-            size: 19,
-          ),
+          Icon(icon, color: color ?? AppColors.primary, size: 19),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
@@ -788,12 +748,10 @@ class _AdminAssociationsScreenState
   Widget build(BuildContext context) {
     return Theme(
       data: Theme.of(context).copyWith(
-        textTheme: Theme.of(context).textTheme.apply(
-              fontFamily: isArabic ? 'Cairo' : 'Inter',
-            ),
-        primaryTextTheme: Theme.of(context).primaryTextTheme.apply(
-              fontFamily: isArabic ? 'Cairo' : 'Inter',
-            ),
+        textTheme: Theme.of(context).textTheme
+            .apply(fontFamily: isArabic ? 'Cairo' : 'Inter'),
+        primaryTextTheme: Theme.of(context).primaryTextTheme
+            .apply(fontFamily: isArabic ? 'Cairo' : 'Inter'),
       ),
       child: Directionality(
         textDirection: isArabic ? TextDirection.rtl : TextDirection.ltr,
@@ -807,10 +765,7 @@ class _AdminAssociationsScreenState
                 gradient: LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
-                  colors: [
-                    Color(0xFF0F5C37),
-                    Color(0xFF1B7F4D),
-                  ],
+                  colors: [Color(0xFF0F5C37), Color(0xFF1B7F4D)],
                 ),
               ),
             ),
@@ -842,13 +797,11 @@ class _AdminAssociationsScreenState
           ),
           body: isLoading
               ? const Center(
-                  child: CircularProgressIndicator(
-                    color: AppColors.primary,
-                  ),
+                  child: CircularProgressIndicator(color: AppColors.primary),
                 )
               : hasError && associations.isEmpty
-                  ? _buildError()
-                  : _buildContent(filteredAssociations),
+              ? _buildError()
+              : _buildContent(filteredAssociations),
         ),
       ),
     );
@@ -890,9 +843,7 @@ class _AdminAssociationsScreenState
             ElevatedButton.icon(
               onPressed: () => loadAssociations(),
               icon: const Icon(Icons.refresh),
-              label: Text(
-                tr('Réessayer', 'Retry', 'إعادة المحاولة'),
-              ),
+              label: Text(tr('Réessayer', 'Retry', 'إعادة المحاولة')),
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primary,
                 foregroundColor: Colors.white,
@@ -926,10 +877,7 @@ class _AdminAssociationsScreenState
             gradient: const LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [
-                Color(0xFF0F5C37),
-                Color(0xFF237A57),
-              ],
+              colors: [Color(0xFF0F5C37), Color(0xFF237A57)],
             ),
             borderRadius: BorderRadius.circular(20),
             boxShadow: [
@@ -1056,14 +1004,8 @@ class _AdminAssociationsScreenState
                 'pending',
                 tr('En attente', 'Pending', 'قيد الانتظار'),
               ),
-              _filterChip(
-                'verified',
-                tr('Vérifiées', 'Verified', 'تم التحقق'),
-              ),
-              _filterChip(
-                'rejected',
-                tr('Rejetées', 'Rejected', 'مرفوضة'),
-              ),
+              _filterChip('verified', tr('Vérifiées', 'Verified', 'تم التحقق')),
+              _filterChip('rejected', tr('Rejetées', 'Rejected', 'مرفوضة')),
             ],
           ),
         ),
@@ -1119,9 +1061,7 @@ class _AdminAssociationsScreenState
                                     onPressed: () {
                                       loadAssociations(nextPage: true);
                                     },
-                                    icon: const Icon(
-                                      Icons.expand_more_rounded,
-                                    ),
+                                    icon: const Icon(Icons.expand_more_rounded),
                                     label: Text(
                                       tr(
                                         'Charger plus',
@@ -1152,23 +1092,13 @@ class _AdminAssociationsScreenState
     );
   }
 
-  Widget _statCard(
-    String title,
-    String value,
-    IconData icon,
-    Color color,
-  ) {
+  Widget _statCard(String title, String value, IconData icon, Color color) {
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 7,
-        vertical: 14,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 14),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(17),
-        border: Border.all(
-          color: color.withValues(alpha: 0.10),
-        ),
+        border: Border.all(color: color.withValues(alpha: 0.10)),
         boxShadow: AppColors.softShadow,
       ),
       child: Column(
@@ -1179,11 +1109,7 @@ class _AdminAssociationsScreenState
               color: color.withValues(alpha: 0.10),
               shape: BoxShape.circle,
             ),
-            child: Icon(
-              icon,
-              color: color,
-              size: 21,
-            ),
+            child: Icon(icon, color: color, size: 21),
           ),
           const SizedBox(height: 8),
           Text(
@@ -1224,9 +1150,7 @@ class _AdminAssociationsScreenState
               ? AppColors.primary
               : AppColors.primary.withValues(alpha: 0.12),
         ),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(22),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
         labelStyle: TextStyle(
           color: selected ? Colors.white : AppColors.darkGreen,
           fontWeight: FontWeight.w600,
@@ -1240,29 +1164,27 @@ class _AdminAssociationsScreenState
   }
 
   Widget _associationCard(Map<String, dynamic> association) {
-    final status = association['statut_verification'];
+    final model = AssociationModel.fromJson(association);
+    final status = model.statut;
     final label = statusLabel(status);
     final color = statusColor(status);
-    final city = asMap(association['city']);
+    final city = model.city ?? {};
 
-    final name = association['nom']?.toString() ??
-        tr('Association', 'Association', 'جمعية');
+    final name = model.nom.isNotEmpty
+        ? model.nom
+        : tr('Association', 'Association', 'جمعية');
 
-    final email = association['email']?.toString() ?? '-';
+    final email = model.email ?? '-';
     final idKey = association['id']?.toString() ?? '';
     final isUpdating = updatingIds.contains(idKey);
 
-    return Container(
+    return CustomCard(
       margin: const EdgeInsets.only(bottom: 13),
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: AppColors.primary.withValues(alpha: 0.07),
-        ),
-        boxShadow: AppColors.softShadow,
-      ),
+      backgroundColor: Colors.white,
+      borderRadius: 18,
+      showBorder: true,
+      boxShadow: AppColors.softShadow,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1373,13 +1295,8 @@ class _AdminAssociationsScreenState
               Expanded(
                 child: OutlinedButton.icon(
                   onPressed: () => showDetails(association),
-                  icon: const Icon(
-                    Icons.visibility_outlined,
-                    size: 17,
-                  ),
-                  label: Text(
-                    tr('Détails', 'Details', 'التفاصيل'),
-                  ),
+                  icon: const Icon(Icons.visibility_outlined, size: 17),
+                  label: Text(tr('Détails', 'Details', 'التفاصيل')),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: AppColors.primary,
                     side: BorderSide(
@@ -1414,20 +1331,14 @@ class _AdminAssociationsScreenState
                     icon: Icons.check_rounded,
                     color: AppColors.primary,
                     tooltip: tr('Vérifier', 'Verify', 'تحقق'),
-                    onPressed: () => confirmAction(
-                      association,
-                      'verified',
-                    ),
+                    onPressed: () => confirmAction(association, 'verified'),
                   ),
                 if (status != 'rejected')
                   _actionButton(
                     icon: Icons.close_rounded,
                     color: AppColors.error,
                     tooltip: tr('Rejeter', 'Reject', 'رفض'),
-                    onPressed: () => confirmAction(
-                      association,
-                      'rejected',
-                    ),
+                    onPressed: () => confirmAction(association, 'rejected'),
                   ),
               ],
             ],
@@ -1456,11 +1367,7 @@ class _AdminAssociationsScreenState
             child: SizedBox(
               width: 42,
               height: 42,
-              child: Icon(
-                icon,
-                color: color,
-                size: 21,
-              ),
+              child: Icon(icon, color: color, size: 21),
             ),
           ),
         ),
@@ -1489,8 +1396,7 @@ class AdminDocumentViewerScreen extends StatefulWidget {
       _AdminDocumentViewerScreenState();
 }
 
-class _AdminDocumentViewerScreenState
-    extends State<AdminDocumentViewerScreen> {
+class _AdminDocumentViewerScreenState extends State<AdminDocumentViewerScreen> {
   late final PdfControllerPinch? pdfController;
 
   bool get isArabic => widget.selectedLanguage == 'العربية';
@@ -1500,9 +1406,7 @@ class _AdminDocumentViewerScreenState
     super.initState();
 
     pdfController = widget.isPdf
-        ? PdfControllerPinch(
-            document: PdfDocument.openData(widget.bytes),
-          )
+        ? PdfControllerPinch(document: PdfDocument.openData(widget.bytes))
         : null;
   }
 
@@ -1516,12 +1420,10 @@ class _AdminDocumentViewerScreenState
   Widget build(BuildContext context) {
     return Theme(
       data: Theme.of(context).copyWith(
-        textTheme: Theme.of(context).textTheme.apply(
-              fontFamily: isArabic ? 'Cairo' : 'Inter',
-            ),
-        primaryTextTheme: Theme.of(context).primaryTextTheme.apply(
-              fontFamily: isArabic ? 'Cairo' : 'Inter',
-            ),
+        textTheme: Theme.of(context).textTheme
+            .apply(fontFamily: isArabic ? 'Cairo' : 'Inter'),
+        primaryTextTheme: Theme.of(context).primaryTextTheme
+            .apply(fontFamily: isArabic ? 'Cairo' : 'Inter'),
       ),
       child: Directionality(
         textDirection: isArabic ? TextDirection.rtl : TextDirection.ltr,
@@ -1535,10 +1437,7 @@ class _AdminDocumentViewerScreenState
                 gradient: LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
-                  colors: [
-                    Color(0xFF0F5C37),
-                    Color(0xFF1B7F4D),
-                  ],
+                  colors: [Color(0xFF0F5C37), Color(0xFF1B7F4D)],
                 ),
               ),
             ),
@@ -1590,7 +1489,7 @@ class _AdminDocumentViewerScreenState
                     child: Image.memory(
                       widget.bytes,
                       fit: BoxFit.contain,
-                      errorBuilder: (_, __, ___) {
+                      errorBuilder: (_, _, _) {
                         return Text(
                           isArabic
                               ? 'تعذر عرض الصورة.'

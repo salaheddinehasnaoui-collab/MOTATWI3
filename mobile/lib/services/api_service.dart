@@ -1,7 +1,10 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+
+import '../models/activity_image_selection.dart';
 
 class ApiService {
   // Android Emulator: 10.0.2.2
@@ -18,17 +21,42 @@ class ApiService {
   static String? token;
 
   static Map<String, String> get headers => {
-        'Accept': 'application/json',
-        'Content-Type': 'application/json',
-        if (token != null && token!.isNotEmpty)
-          'Authorization': 'Bearer $token',
-      };
+    'Accept': 'application/json',
+    'Content-Type': 'application/json',
+    if (token != null && token!.isNotEmpty) 'Authorization': 'Bearer $token',
+  };
 
   static Uri _buildUri(String endpoint) {
     final cleanBaseUrl = baseUrl.replaceAll(RegExp(r'/+$'), '');
     final cleanEndpoint = endpoint.replaceAll(RegExp(r'^/+'), '');
 
     return Uri.parse('$cleanBaseUrl/$cleanEndpoint');
+  }
+
+  static String? resolvePublicStorageUrl(String? filePath) {
+    if (filePath == null || filePath.trim().isEmpty) return null;
+
+    final value = filePath.trim();
+    final fileUri = Uri.tryParse(value);
+
+    if (fileUri != null &&
+        (fileUri.scheme == 'http' || fileUri.scheme == 'https')) {
+      return value;
+    }
+
+    final apiUri = Uri.tryParse(baseUrl);
+    if (apiUri == null || apiUri.host.isEmpty) return null;
+
+    var storagePath = value
+        .replaceAll('\\', '/')
+        .replaceFirst(RegExp(r'^/+'), '');
+    if (storagePath.startsWith('storage/')) {
+      storagePath = storagePath.substring('storage/'.length);
+    }
+
+    return apiUri
+        .replace(path: '/storage/$storagePath', query: null, fragment: null)
+        .toString();
   }
 
   // GET
@@ -51,11 +79,7 @@ class ApiService {
   ) async {
     try {
       final response = await http
-          .post(
-            _buildUri(endpoint),
-            headers: headers,
-            body: jsonEncode(body),
-          )
+          .post(_buildUri(endpoint), headers: headers, body: jsonEncode(body))
           .timeout(requestTimeout);
 
       final result = _handleResponse(response);
@@ -75,11 +99,7 @@ class ApiService {
   ) async {
     try {
       final response = await http
-          .put(
-            _buildUri(endpoint),
-            headers: headers,
-            body: jsonEncode(body),
-          )
+          .put(_buildUri(endpoint), headers: headers, body: jsonEncode(body))
           .timeout(requestTimeout);
 
       return _handleResponse(response);
@@ -98,26 +118,14 @@ class ApiService {
   static Future<Map<String, dynamic>> uploadFile(
     String endpoint,
     Map<String, dynamic> body,
-    String filePath, {
+    ActivityImageSelection image, {
     String fileField = 'image',
     String method = 'POST',
   }) async {
     try {
-      final file = File(filePath);
-
-      if (!await file.exists()) {
-        return {
-          'success': false,
-          'message': 'Le fichier sélectionné est introuvable.',
-        };
-      }
-
       final normalizedMethod = method.toUpperCase();
 
-      final request = http.MultipartRequest(
-        'POST',
-        _buildUri(endpoint),
-      );
+      final request = http.MultipartRequest('POST', _buildUri(endpoint));
 
       request.headers.addAll({
         'Accept': 'application/json',
@@ -126,8 +134,7 @@ class ApiService {
       });
 
       // Laravel supports method spoofing for multipart uploads.
-      if (normalizedMethod == 'PUT' ||
-          normalizedMethod == 'PATCH') {
+      if (normalizedMethod == 'PUT' || normalizedMethod == 'PATCH') {
         request.fields['_method'] = normalizedMethod;
       }
 
@@ -139,20 +146,40 @@ class ApiService {
       });
 
       // Attach the selected image.
-      request.files.add(
-        await http.MultipartFile.fromPath(
-          fileField,
-          filePath,
-        ),
-      );
+      if (kIsWeb) {
+        final bytes = image.webBytes;
+        if (bytes == null) {
+          return {
+            'success': false,
+            'message': 'Impossible de lire le fichier sélectionné.',
+          };
+        }
 
-      final streamedResponse = await request
-          .send()
-          .timeout(requestTimeout);
+        request.files.add(
+          http.MultipartFile.fromBytes(
+            fileField,
+            bytes,
+            filename: image.file.name,
+          ),
+        );
+      } else {
+        final localFile = File(image.file.path);
 
-      final response = await http.Response.fromStream(
-        streamedResponse,
-      );
+        if (!await localFile.exists()) {
+          return {
+            'success': false,
+            'message': 'Le fichier sélectionné est introuvable.',
+          };
+        }
+
+        request.files.add(
+          await http.MultipartFile.fromPath(fileField, image.file.path),
+        );
+      }
+
+      final streamedResponse = await request.send().timeout(requestTimeout);
+
+      final response = await http.Response.fromStream(streamedResponse);
 
       final result = _handleResponse(response);
 
@@ -193,20 +220,13 @@ class ApiService {
   }
 
   static Map<String, dynamic> _connectionError() {
-    return {
-      'success': false,
-      'message': 'Impossible de contacter le serveur.',
-    };
+    return {'success': false, 'message': 'Impossible de contacter le serveur.'};
   }
 
   static Map<String, dynamic> _handleResponse(http.Response response) {
     if (response.body.trim().isEmpty) {
-      if (response.statusCode >= 200 &&
-          response.statusCode < 300) {
-        return {
-          'success': true,
-          'data': <String, dynamic>{},
-        };
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        return {'success': true, 'data': <String, dynamic>{}};
       }
 
       return {
@@ -239,12 +259,8 @@ class ApiService {
 
     final data = Map<String, dynamic>.from(decoded);
 
-    if (response.statusCode >= 200 &&
-        response.statusCode < 300) {
-      return {
-        'success': true,
-        'data': data,
-      };
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      return {'success': true, 'data': data};
     }
 
     return {

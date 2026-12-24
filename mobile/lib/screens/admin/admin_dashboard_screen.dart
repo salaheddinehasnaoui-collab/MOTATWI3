@@ -1,24 +1,24 @@
 
 import 'package:flutter/material.dart';
 
+import '../../models/activity_model.dart';
 import '../../services/api_service.dart';
 import '../../theme/app_colors.dart';
+import '../../widgets/admin/admin_stat_card.dart';
+import '../../widgets/common/custom_card.dart';
 import 'admin_users_screen.dart';
 import 'admin_associations_screen.dart';
 import 'admin_activities_screen.dart';
+import 'admin_reports_screen.dart';
 import 'admin_profile_screen.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
   final String selectedLanguage;
 
-  const AdminDashboardScreen({
-    super.key,
-    this.selectedLanguage = 'Français',
-  });
+  const AdminDashboardScreen({super.key, this.selectedLanguage = 'Français'});
 
   @override
-  State<AdminDashboardScreen> createState() =>
-      _AdminDashboardScreenState();
+  State<AdminDashboardScreen> createState() => _AdminDashboardScreenState();
 }
 
 class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
@@ -36,21 +36,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   @override
   Widget build(BuildContext context) {
     final screens = [
-      AdminHomeContent(
-        selectedLanguage: widget.selectedLanguage,
-      ),
-      AdminUsersScreen(
-        selectedLanguage: widget.selectedLanguage,
-      ),
-      AdminAssociationsScreen(
-        selectedLanguage: widget.selectedLanguage,
-      ),
-      AdminActivitiesScreen(
-        selectedLanguage: widget.selectedLanguage,
-      ),
-      AdminProfileScreen(
-        selectedLanguage: widget.selectedLanguage,
-      ),
+      AdminHomeContent(selectedLanguage: widget.selectedLanguage),
+      AdminUsersScreen(selectedLanguage: widget.selectedLanguage),
+      AdminAssociationsScreen(selectedLanguage: widget.selectedLanguage),
+      AdminActivitiesScreen(selectedLanguage: widget.selectedLanguage),
+      AdminReportsScreen(selectedLanguage: widget.selectedLanguage),
+      AdminProfileScreen(selectedLanguage: widget.selectedLanguage),
     ];
 
     final destinations = [
@@ -75,6 +66,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         label: tr('Activités', 'Activities', 'الأنشطة'),
       ),
       NavigationDestination(
+        icon: const Icon(Icons.flag_outlined),
+        selectedIcon: const Icon(Icons.flag_rounded),
+        label: tr('Signalements', 'Reports', 'التبليغات'),
+      ),
+      NavigationDestination(
         icon: const Icon(Icons.person_outline),
         selectedIcon: const Icon(Icons.person_rounded),
         label: tr('Profil', 'Profile', 'الملف الشخصي'),
@@ -83,16 +79,13 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
     return Theme(
       data: Theme.of(context).copyWith(
-        textTheme: Theme.of(context).textTheme.apply(
-              fontFamily: isArabic ? 'Cairo' : 'Inter',
-            ),
-        primaryTextTheme: Theme.of(context).primaryTextTheme.apply(
-              fontFamily: isArabic ? 'Cairo' : 'Inter',
-            ),
+        textTheme: Theme.of(context).textTheme
+            .apply(fontFamily: isArabic ? 'Cairo' : 'Inter'),
+        primaryTextTheme: Theme.of(context).primaryTextTheme
+            .apply(fontFamily: isArabic ? 'Cairo' : 'Inter'),
       ),
       child: Directionality(
-        textDirection:
-            isArabic ? TextDirection.rtl : TextDirection.ltr,
+        textDirection: isArabic ? TextDirection.rtl : TextDirection.ltr,
         child: Scaffold(
           backgroundColor: AppColors.background,
           body: IndexedStack(
@@ -104,8 +97,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             shadowColor: Colors.black.withValues(alpha: 0.08),
             surfaceTintColor: Colors.transparent,
             height: 76,
-            labelBehavior:
-                NavigationDestinationLabelBehavior.alwaysShow,
+            labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
             indicatorShape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(14),
             ),
@@ -116,8 +108,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               });
             },
             backgroundColor: Colors.white,
-            indicatorColor:
-                AppColors.primary.withValues(alpha: 0.12),
+            indicatorColor: AppColors.primary.withValues(alpha: 0.12),
             destinations: destinations,
           ),
         ),
@@ -133,14 +124,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 class AdminHomeContent extends StatefulWidget {
   final String selectedLanguage;
 
-  const AdminHomeContent({
-    super.key,
-    this.selectedLanguage = 'Français',
-  });
+  const AdminHomeContent({super.key, this.selectedLanguage = 'Français'});
 
   @override
-  State<AdminHomeContent> createState() =>
-      _AdminHomeContentState();
+  State<AdminHomeContent> createState() => _AdminHomeContentState();
 }
 
 class _AdminHomeContentState extends State<AdminHomeContent> {
@@ -204,10 +191,7 @@ class _AdminHomeContentState extends State<AdminHomeContent> {
         final nestedData = asMap(data['data']);
 
         final result = asMap(
-          data['dashboard'] ??
-              nestedData['dashboard'] ??
-              data['data'] ??
-              data,
+          data['dashboard'] ?? nestedData['dashboard'] ?? data['data'] ?? data,
         );
 
         setState(() {
@@ -216,7 +200,8 @@ class _AdminHomeContentState extends State<AdminHomeContent> {
         });
       } else {
         setState(() {
-          errorMessage = response['message']?.toString() ??
+          errorMessage =
+              response['message']?.toString() ??
               tr(
                 'Impossible de charger le tableau de bord.',
                 'Unable to load the dashboard.',
@@ -282,63 +267,13 @@ class _AdminHomeContentState extends State<AdminHomeContent> {
     required IconData icon,
     required Color color,
   }) {
-    return Container(
+    return SizedBox(
       width: (MediaQuery.of(context).size.width - 44) / 2,
-      padding: const EdgeInsets.all(15),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: color.withValues(alpha: 0.12),
-        ),
-        boxShadow: AppColors.softShadow,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.11),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(
-                  icon,
-                  color: color,
-                  size: 22,
-                ),
-              ),
-              const Spacer(),
-              Icon(
-                Icons.trending_up_rounded,
-                color: color.withValues(alpha: 0.45),
-                size: 18,
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          Text(
-            value.toString(),
-            style: const TextStyle(
-              fontSize: 25,
-              fontWeight: FontWeight.bold,
-              color: AppColors.darkGreen,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              color: AppColors.secondaryText,
-              fontSize: 11,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ],
+      child: AdminStatCard(
+        title: title,
+        value: value.toString(),
+        icon: icon,
+        color: color,
       ),
     );
   }
@@ -352,18 +287,12 @@ class _AdminHomeContentState extends State<AdminHomeContent> {
     required IconData icon,
     required Map<String, dynamic> rows,
   }) {
-    return Container(
-      width: double.infinity,
+    return CustomCard(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: AppColors.primary.withValues(alpha: 0.07),
-        ),
-        boxShadow: AppColors.softShadow,
-      ),
+      borderRadius: 18,
+      showBorder: true,
+      boxShadow: AppColors.softShadow,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -375,11 +304,7 @@ class _AdminHomeContentState extends State<AdminHomeContent> {
                   color: AppColors.primary.withValues(alpha: 0.09),
                   borderRadius: BorderRadius.circular(11),
                 ),
-                child: Icon(
-                  icon,
-                  color: AppColors.primary,
-                  size: 19,
-                ),
+                child: Icon(icon, color: AppColors.primary, size: 19),
               ),
               const SizedBox(width: 11),
               Expanded(
@@ -395,10 +320,7 @@ class _AdminHomeContentState extends State<AdminHomeContent> {
             ],
           ),
           const SizedBox(height: 13),
-          Divider(
-            height: 1,
-            color: Colors.grey.withValues(alpha: 0.13),
-          ),
+          Divider(height: 1, color: Colors.grey.withValues(alpha: 0.13)),
           const SizedBox(height: 7),
           ...rows.entries.map((entry) {
             return Padding(
@@ -450,44 +372,24 @@ class _AdminHomeContentState extends State<AdminHomeContent> {
 
     return Column(
       children: activities.take(5).map((item) {
-        final activity = asMap(item);
-        final association = asMap(activity['association']);
-        final city = asMap(activity['city']);
-
-        final title = activity['titre']?.toString() ??
-            activity['titre_fr']?.toString() ??
-            activity['title']?.toString() ??
-            tr(
-              'Activité sans titre',
-              'Untitled activity',
-              'نشاط بدون عنوان',
-            );
+        final activity = ActivityModel.fromJson(asMap(item));
+        final localizedTitle = activity.localizedTitle(widget.selectedLanguage);
+        final title = localizedTitle.isNotEmpty
+            ? localizedTitle
+            : tr('Activité sans titre', 'Untitled activity', 'نشاط بدون عنوان');
 
         final associationName =
-            association['nom']?.toString() ??
-                tr(
-                  'Association',
-                  'Association',
-                  'جمعية',
-                );
+            activity.association?['nom']?.toString() ??
+            tr('Association', 'Association', 'جمعية');
 
-        final cityName = isArabic
-            ? (city['nom_ar'] ?? city['nom_fr'] ?? '').toString()
-            : isEnglish
-                ? (city['nom_en'] ?? city['nom_fr'] ?? '').toString()
-                : (city['nom_fr'] ?? '').toString();
+        final cityName = activity.localizedCityName(widget.selectedLanguage);
 
-        return Container(
+        return CustomCard(
           margin: const EdgeInsets.only(bottom: 10),
           padding: const EdgeInsets.all(13),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(17),
-            border: Border.all(
-              color: Colors.grey.withValues(alpha: 0.10),
-            ),
-            boxShadow: AppColors.softShadow,
-          ),
+          borderRadius: 17,
+          showBorder: true,
+          boxShadow: AppColors.softShadow,
           child: Row(
             children: [
               Container(
@@ -590,10 +492,7 @@ class _AdminHomeContentState extends State<AdminHomeContent> {
       padding: const EdgeInsets.fromLTRB(21, 20, 21, 27),
       decoration: const BoxDecoration(
         gradient: LinearGradient(
-          colors: [
-            AppColors.primary,
-            AppColors.darkGreen,
-          ],
+          colors: [AppColors.primary, AppColors.darkGreen],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -679,16 +578,11 @@ class _AdminHomeContentState extends State<AdminHomeContent> {
           ),
           const SizedBox(height: 19),
           Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 13,
-              vertical: 10,
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
             decoration: BoxDecoration(
               color: Colors.white.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(13),
-              border: Border.all(
-                color: Colors.white.withValues(alpha: 0.13),
-              ),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.13)),
             ),
             child: Row(
               children: [
@@ -824,8 +718,7 @@ class _AdminHomeContentState extends State<AdminHomeContent> {
                         users['associations'],
                     tr('Administrateurs', 'Administrators', 'المديرون'):
                         users['admins'],
-                    tr('Actifs', 'Active', 'النشطون'):
-                        users['active'],
+                    tr('Actifs', 'Active', 'النشطون'): users['active'],
                     tr('Inactifs', 'Inactive', 'غير النشطين'):
                         users['inactive'],
                   },
@@ -848,8 +741,7 @@ class _AdminHomeContentState extends State<AdminHomeContent> {
                   title: tr('Activités', 'Activities', 'الأنشطة'),
                   icon: Icons.event_outlined,
                   rows: {
-                    tr('Brouillons', 'Drafts', 'المسودات'):
-                        activities['draft'],
+                    tr('Brouillons', 'Drafts', 'المسودات'): activities['draft'],
                     tr('Publiées', 'Published', 'المنشورة'):
                         activities['published'],
                     tr('Complètes', 'Full', 'مكتملة الأماكن'):
@@ -889,13 +781,9 @@ class _AdminHomeContentState extends State<AdminHomeContent> {
                     ): attendances['pending_validation'],
                     tr('Présents', 'Present', 'الحاضرون'):
                         attendances['present'],
-                    tr('Absents', 'Absent', 'الغائبون'):
-                        attendances['absent'],
-                    tr(
-                      'Heures validées',
-                      'Validated hours',
-                      'الساعات المؤكدة',
-                    ): attendances['total_validated_hours'],
+                    tr('Absents', 'Absent', 'الغائبون'): attendances['absent'],
+                    tr('Heures validées', 'Validated hours', 'الساعات المؤكدة'):
+                        attendances['total_validated_hours'],
                   },
                 ),
 
@@ -907,10 +795,8 @@ class _AdminHomeContentState extends State<AdminHomeContent> {
                         reports['pending'],
                     tr('Examinés', 'Reviewed', 'تمت مراجعتها'):
                         reports['reviewed'],
-                    tr('Résolus', 'Resolved', 'تم حلها'):
-                        reports['resolved'],
-                    tr('Refusés', 'Rejected', 'مرفوضة'):
-                        reports['rejected'],
+                    tr('Résolus', 'Resolved', 'تم حلها'): reports['resolved'],
+                    tr('Refusés', 'Rejected', 'مرفوضة'): reports['rejected'],
                   },
                 ),
 
@@ -945,9 +831,7 @@ class _AdminHomeContentState extends State<AdminHomeContent> {
   Widget build(BuildContext context) {
     if (isLoading) {
       return const Center(
-        child: CircularProgressIndicator(
-          color: AppColors.primary,
-        ),
+        child: CircularProgressIndicator(color: AppColors.primary),
       );
     }
 
@@ -983,9 +867,7 @@ class _AdminHomeContentState extends State<AdminHomeContent> {
               ElevatedButton.icon(
                 onPressed: loadDashboard,
                 icon: const Icon(Icons.refresh),
-                label: Text(
-                  tr('Réessayer', 'Retry', 'إعادة المحاولة'),
-                ),
+                label: Text(tr('Réessayer', 'Retry', 'إعادة المحاولة')),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.primary,
                   foregroundColor: Colors.white,

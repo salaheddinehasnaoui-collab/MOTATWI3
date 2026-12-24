@@ -1,8 +1,54 @@
-
 import 'package:flutter/material.dart';
 
+import '../../models/user_model.dart';
 import '../../services/api_service.dart';
 import '../../theme/app_colors.dart';
+import '../../widgets/common/custom_card.dart';
+
+Map<String, dynamic> _asMap(dynamic value) {
+  if (value is Map<String, dynamic>) return value;
+  if (value is Map) return Map<String, dynamic>.from(value);
+  return {};
+}
+
+List<Map<String, dynamic>> _extractPaginatedList(dynamic response, String key) {
+  final value = _asMap(response)[key];
+
+  if (value is List) {
+    return value.map(_asMap).toList();
+  }
+
+  final items = _asMap(value)['data'];
+  if (items is List) {
+    return items.map(_asMap).toList();
+  }
+
+  return [];
+}
+
+String _conversationParticipantName(
+  Map<String, dynamic> conversation,
+  String fallback,
+) {
+  final participants = conversation['participants'];
+  if (participants is List) {
+    for (final item in participants) {
+      final user = _asMap(_asMap(item)['user']);
+      if (user.isEmpty) continue;
+
+      final name = UserModel.fromJson(user).fullName;
+      if (name.isNotEmpty) return name;
+    }
+  }
+
+  final otherUser = _asMap(conversation['other_user']);
+  if (otherUser.isNotEmpty) {
+    final name = UserModel.fromJson(otherUser).fullName;
+    if (name.isNotEmpty) return name;
+  }
+
+  return fallback;
+}
 
 class AssociationMessagesScreen extends StatefulWidget {
   final String selectedLanguage;
@@ -17,8 +63,7 @@ class AssociationMessagesScreen extends StatefulWidget {
       _AssociationMessagesScreenState();
 }
 
-class _AssociationMessagesScreenState
-    extends State<AssociationMessagesScreen> {
+class _AssociationMessagesScreenState extends State<AssociationMessagesScreen> {
   bool isLoading = true;
   List<Map<String, dynamic>> conversations = [];
 
@@ -37,30 +82,6 @@ class _AssociationMessagesScreenState
     loadConversations();
   }
 
-  Map<String, dynamic> asMap(dynamic value) {
-    if (value is Map<String, dynamic>) return value;
-    if (value is Map) return Map<String, dynamic>.from(value);
-    return {};
-  }
-
-  List<Map<String, dynamic>> extractList(dynamic response, String key) {
-    final data = asMap(response);
-    final value = data[key];
-
-    if (value is List) {
-      return value.map((e) => asMap(e)).toList();
-    }
-
-    final pagination = asMap(value);
-    final items = pagination['data'];
-
-    if (items is List) {
-      return items.map((e) => asMap(e)).toList();
-    }
-
-    return [];
-  }
-
   Future<void> loadConversations() async {
     if (mounted) setState(() => isLoading = true);
 
@@ -71,7 +92,10 @@ class _AssociationMessagesScreenState
 
       if (response['success'] == true) {
         setState(() {
-          conversations = extractList(response['data'], 'conversations');
+          conversations = _extractPaginatedList(
+            response['data'],
+            'conversations',
+          );
         });
       } else {
         showMessage(
@@ -87,11 +111,7 @@ class _AssociationMessagesScreenState
     } catch (e) {
       if (!mounted) return;
       showMessage(
-        tr(
-          'Une erreur est survenue.',
-          'Something went wrong.',
-          'حدث خطأ.',
-        ),
+        tr('Une erreur est survenue.', 'Something went wrong.', 'حدث خطأ.'),
         isError: true,
       );
       debugPrint('Load conversations error: $e');
@@ -101,39 +121,15 @@ class _AssociationMessagesScreenState
   }
 
   String participantName(Map<String, dynamic> conversation) {
-    final participants = conversation['participants'];
-
-    if (participants is List) {
-      for (final item in participants) {
-        final participant = asMap(item);
-        final user = asMap(participant['user']);
-
-        if (user.isNotEmpty) {
-          final name = '${user['prenom'] ?? ''} ${user['nom'] ?? ''}'.trim();
-
-          if (name.isNotEmpty) return name;
-          if (user['name'] != null) return user['name'].toString();
-        }
-      }
-    }
-
-    final otherUser = asMap(conversation['other_user']);
-    if (otherUser.isNotEmpty) {
-      final name =
-          '${otherUser['prenom'] ?? ''} ${otherUser['nom'] ?? ''}'.trim();
-
-      if (name.isNotEmpty) return name;
-      if (otherUser['name'] != null) {
-        return otherUser['name'].toString();
-      }
-    }
-
-    return conversation['nom']?.toString() ??
-        tr('Conversation', 'Conversation', 'محادثة');
+    return _conversationParticipantName(
+      conversation,
+      conversation['nom']?.toString() ??
+          tr('Conversation', 'Conversation', 'محادثة'),
+    );
   }
 
   String lastMessage(Map<String, dynamic> conversation) {
-    final message = asMap(conversation['last_message']);
+    final message = _asMap(conversation['last_message']);
 
     if (message.isNotEmpty) {
       return message['contenu']?.toString() ??
@@ -142,17 +138,14 @@ class _AssociationMessagesScreenState
     }
 
     return conversation['last_message_text']?.toString() ??
-        tr(
-          'Ouvrir la conversation',
-          'Open conversation',
-          'افتح المحادثة',
-        );
+        tr('Ouvrir la conversation', 'Open conversation', 'افتح المحادثة');
   }
 
   String conversationDate(Map<String, dynamic> conversation) {
-    final message = asMap(conversation['last_message']);
+    final message = _asMap(conversation['last_message']);
 
-    final value = message['created_at'] ??
+    final value =
+        message['created_at'] ??
         conversation['updated_at'] ??
         conversation['created_at'];
 
@@ -182,9 +175,7 @@ class _AssociationMessagesScreenState
         content: Text(message),
         backgroundColor: isError ? AppColors.error : AppColors.primary,
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
     );
   }
@@ -209,12 +200,9 @@ class _AssociationMessagesScreenState
 
     return Theme(
       data: Theme.of(context).copyWith(
-        textTheme: Theme.of(context).textTheme.apply(
-              fontFamily: fontFamily,
-            ),
-        primaryTextTheme: Theme.of(context).primaryTextTheme.apply(
-              fontFamily: fontFamily,
-            ),
+        textTheme: Theme.of(context).textTheme.apply(fontFamily: fontFamily),
+        primaryTextTheme: Theme.of(context).primaryTextTheme
+            .apply(fontFamily: fontFamily),
       ),
       child: Directionality(
         textDirection: isArabic ? TextDirection.rtl : TextDirection.ltr,
@@ -243,7 +231,7 @@ class _AssociationMessagesScreenState
                                   25,
                                 ),
                                 itemCount: conversations.length,
-                                separatorBuilder: (_, __) =>
+                                separatorBuilder: (_, _) =>
                                     const SizedBox(height: 12),
                                 itemBuilder: (context, index) {
                                   return _buildConversationCard(
@@ -268,10 +256,7 @@ class _AssociationMessagesScreenState
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [
-            Color(0xFF237A57),
-            Color(0xFF18563D),
-          ],
+          colors: [Color(0xFF237A57), Color(0xFF18563D)],
         ),
         borderRadius: BorderRadius.only(
           bottomLeft: Radius.circular(25),
@@ -390,109 +375,97 @@ class _AssociationMessagesScreenState
   }
 
   Widget _buildConversationCard(Map<String, dynamic> conversation) {
-    return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(17),
-      child: InkWell(
-        onTap: () => openConversation(conversation),
-        borderRadius: BorderRadius.circular(17),
-        child: Container(
-          padding: const EdgeInsets.all(15),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(17),
-            border: Border.all(color: const Color(0xFFE5EEE7)),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.025),
-                blurRadius: 10,
-                offset: const Offset(0, 3),
-              ),
-            ],
-          ),
-          child: Row(
+    return CustomCard(
+      onTap: () => openConversation(conversation),
+      padding: const EdgeInsets.all(15),
+      borderRadius: 17,
+      showBorder: true,
+      boxShadow: [
+        BoxShadow(
+          color: Colors.black.withValues(alpha: 0.025),
+          blurRadius: 10,
+          offset: const Offset(0, 3),
+        ),
+      ],
+      child: Row(
+        children: [
+          Stack(
             children: [
-              Stack(
-                children: [
-                  CircleAvatar(
-                    radius: 27,
-                    backgroundColor: const Color(0xFFE4F3EA),
-                    child: const Icon(
-                      Icons.person_outline_rounded,
-                      color: AppColors.primary,
-                      size: 29,
-                    ),
-                  ),
-                  Positioned(
-                    bottom: 0,
-                    right: 0,
-                    child: Container(
-                      width: 12,
-                      height: 12,
-                      decoration: BoxDecoration(
-                        color: AppColors.primary,
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: Colors.white,
-                          width: 2,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(width: 13),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      participantName(conversation),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: AppColors.darkGreen,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 14,
-                      ),
-                    ),
-                    const SizedBox(height: 7),
-                    Text(
-                      lastMessage(conversation),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: AppColors.secondaryText,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ],
+              CircleAvatar(
+                radius: 27,
+                backgroundColor: const Color(0xFFE4F3EA),
+                child: const Icon(
+                  Icons.person_outline_rounded,
+                  color: AppColors.primary,
+                  size: 29,
                 ),
               ),
-              const SizedBox(width: 8),
-              Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    conversationDate(conversation),
-                    style: const TextStyle(
-                      color: AppColors.secondaryText,
-                      fontSize: 10,
-                    ),
-                  ),
-                  const SizedBox(height: 9),
-                  Icon(
-                    isArabic
-                        ? Icons.chevron_left_rounded
-                        : Icons.chevron_right_rounded,
+              Positioned(
+                bottom: 0,
+                right: 0,
+                child: Container(
+                  width: 12,
+                  height: 12,
+                  decoration: BoxDecoration(
                     color: AppColors.primary,
-                    size: 21,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Colors.white, width: 2),
                   ),
-                ],
+                ),
               ),
             ],
           ),
-        ),
+          const SizedBox(width: 13),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  participantName(conversation),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: AppColors.darkGreen,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 14,
+                  ),
+                ),
+                const SizedBox(height: 7),
+                Text(
+                  lastMessage(conversation),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: AppColors.secondaryText,
+                    fontSize: 12,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                conversationDate(conversation),
+                style: const TextStyle(
+                  color: AppColors.secondaryText,
+                  fontSize: 10,
+                ),
+              ),
+              const SizedBox(height: 9),
+              Icon(
+                isArabic
+                    ? Icons.chevron_left_rounded
+                    : Icons.chevron_right_rounded,
+                color: AppColors.primary,
+                size: 21,
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -513,8 +486,7 @@ class AssociationChatScreen extends StatefulWidget {
   });
 
   @override
-  State<AssociationChatScreen> createState() =>
-      _AssociationChatScreenState();
+  State<AssociationChatScreen> createState() => _AssociationChatScreenState();
 }
 
 class _AssociationChatScreenState extends State<AssociationChatScreen> {
@@ -549,45 +521,19 @@ class _AssociationChatScreenState extends State<AssociationChatScreen> {
     super.dispose();
   }
 
-  Map<String, dynamic> asMap(dynamic value) {
-    if (value is Map<String, dynamic>) return value;
-    if (value is Map) return Map<String, dynamic>.from(value);
-    return {};
-  }
-
-  List<Map<String, dynamic>> extractMessages(dynamic response) {
-    final data = asMap(response);
-    final value = data['messages'];
-
-    if (value is List) {
-      return value.map((e) => asMap(e)).toList();
-    }
-
-    final pagination = asMap(value);
-    final items = pagination['data'];
-
-    if (items is List) {
-      return items.map((e) => asMap(e)).toList();
-    }
-
-    return [];
-  }
-
   Future<void> loadMessages() async {
     if (mounted) setState(() => isLoading = true);
 
     try {
       final results = await Future.wait([
-        ApiService.get(
-          'conversations/${widget.conversation['id']}/messages',
-        ),
+        ApiService.get('conversations/${widget.conversation['id']}/messages'),
         ApiService.get('profile'),
       ]);
 
       if (!mounted) return;
 
       if (results[0]['success'] == true) {
-        messages = extractMessages(results[0]['data']);
+        messages = _extractPaginatedList(results[0]['data'], 'messages');
       } else {
         showMessage(
           results[0]['message']?.toString() ??
@@ -601,8 +547,8 @@ class _AssociationChatScreenState extends State<AssociationChatScreen> {
       }
 
       if (results[1]['success'] == true) {
-        final data = asMap(results[1]['data']);
-        final user = asMap(data['user']);
+        final data = _asMap(results[1]['data']);
+        final user = _asMap(data['user']);
 
         currentUserId = int.tryParse(
           user['id']?.toString() ?? data['id']?.toString() ?? '',
@@ -649,9 +595,7 @@ class _AssociationChatScreenState extends State<AssociationChatScreen> {
     try {
       final response = await ApiService.post(
         'conversations/${widget.conversation['id']}/messages',
-        {
-          'contenu': content,
-        },
+        {'contenu': content},
       );
 
       if (!mounted) return;
@@ -690,7 +634,7 @@ class _AssociationChatScreenState extends State<AssociationChatScreen> {
   bool isMyMessage(Map<String, dynamic> message) {
     final senderId = int.tryParse(
       message['sender_id']?.toString() ??
-          asMap(message['sender'])['id']?.toString() ??
+          _asMap(message['sender'])['id']?.toString() ??
           '',
     );
 
@@ -710,33 +654,10 @@ class _AssociationChatScreenState extends State<AssociationChatScreen> {
   }
 
   String get conversationName {
-    final participants = widget.conversation['participants'];
-
-    if (participants is List) {
-      for (final item in participants) {
-        final participant = asMap(item);
-        final user = asMap(participant['user']);
-
-        if (user.isNotEmpty) {
-          final name = '${user['prenom'] ?? ''} ${user['nom'] ?? ''}'.trim();
-
-          if (name.isNotEmpty) return name;
-          if (user['name'] != null) return user['name'].toString();
-        }
-      }
-    }
-
-    final otherUser = asMap(widget.conversation['other_user']);
-
-    final name =
-        '${otherUser['prenom'] ?? ''} ${otherUser['nom'] ?? ''}'.trim();
-
-    if (name.isNotEmpty) return name;
-    if (otherUser['name'] != null) {
-      return otherUser['name'].toString();
-    }
-
-    return tr('Conversation', 'Conversation', 'محادثة');
+    return _conversationParticipantName(
+      widget.conversation,
+      tr('Conversation', 'Conversation', 'محادثة'),
+    );
   }
 
   void scrollToBottom() {
@@ -759,9 +680,7 @@ class _AssociationChatScreenState extends State<AssociationChatScreen> {
         content: Text(message),
         backgroundColor: isError ? AppColors.error : AppColors.primary,
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
     );
   }
@@ -769,9 +688,8 @@ class _AssociationChatScreenState extends State<AssociationChatScreen> {
   Widget buildMessageBubble(Map<String, dynamic> message) {
     final mine = isMyMessage(message);
 
-    final content = message['contenu']?.toString() ??
-        message['message']?.toString() ??
-        '';
+    final content =
+        message['contenu']?.toString() ?? message['message']?.toString() ?? '';
 
     return Align(
       alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
@@ -780,10 +698,7 @@ class _AssociationChatScreenState extends State<AssociationChatScreen> {
           maxWidth: MediaQuery.of(context).size.width * 0.76,
         ),
         margin: const EdgeInsets.symmetric(vertical: 5),
-        padding: const EdgeInsets.symmetric(
-          horizontal: 15,
-          vertical: 11,
-        ),
+        padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 11),
         decoration: BoxDecoration(
           color: mine ? AppColors.primary : Colors.white,
           borderRadius: BorderRadius.only(
@@ -792,9 +707,7 @@ class _AssociationChatScreenState extends State<AssociationChatScreen> {
             bottomLeft: Radius.circular(mine ? 17 : 4),
             bottomRight: Radius.circular(mine ? 4 : 17),
           ),
-          border: mine
-              ? null
-              : Border.all(color: const Color(0xFFE5EEE7)),
+          border: mine ? null : Border.all(color: const Color(0xFFE5EEE7)),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.025),
@@ -821,19 +734,13 @@ class _AssociationChatScreenState extends State<AssociationChatScreen> {
                 Text(
                   messageTime(message),
                   style: TextStyle(
-                    color: mine
-                        ? Colors.white70
-                        : AppColors.secondaryText,
+                    color: mine ? Colors.white70 : AppColors.secondaryText,
                     fontSize: 10,
                   ),
                 ),
                 if (mine) ...[
                   const SizedBox(width: 4),
-                  const Icon(
-                    Icons.done_all,
-                    size: 13,
-                    color: Colors.white70,
-                  ),
+                  const Icon(Icons.done_all, size: 13, color: Colors.white70),
                 ],
               ],
             ),
@@ -849,12 +756,9 @@ class _AssociationChatScreenState extends State<AssociationChatScreen> {
 
     return Theme(
       data: Theme.of(context).copyWith(
-        textTheme: Theme.of(context).textTheme.apply(
-              fontFamily: fontFamily,
-            ),
-        primaryTextTheme: Theme.of(context).primaryTextTheme.apply(
-              fontFamily: fontFamily,
-            ),
+        textTheme: Theme.of(context).textTheme.apply(fontFamily: fontFamily),
+        primaryTextTheme: Theme.of(context).primaryTextTheme
+            .apply(fontFamily: fontFamily),
       ),
       child: Directionality(
         textDirection: isArabic ? TextDirection.rtl : TextDirection.ltr,
@@ -871,20 +775,15 @@ class _AssociationChatScreenState extends State<AssociationChatScreen> {
                         ),
                       )
                     : messages.isEmpty
-                        ? _buildEmptyMessages()
-                        : ListView.builder(
-                            controller: scrollController,
-                            padding: const EdgeInsets.fromLTRB(
-                              16,
-                              18,
-                              16,
-                              18,
-                            ),
-                            itemCount: messages.length,
-                            itemBuilder: (context, index) {
-                              return buildMessageBubble(messages[index]);
-                            },
-                          ),
+                    ? _buildEmptyMessages()
+                    : ListView.builder(
+                        controller: scrollController,
+                        padding: const EdgeInsets.fromLTRB(16, 18, 16, 18),
+                        itemCount: messages.length,
+                        itemBuilder: (context, index) {
+                          return buildMessageBubble(messages[index]);
+                        },
+                      ),
               ),
               _buildMessageInput(),
             ],
@@ -902,10 +801,7 @@ class _AssociationChatScreenState extends State<AssociationChatScreen> {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [
-            Color(0xFF237A57),
-            Color(0xFF18563D),
-          ],
+          colors: [Color(0xFF237A57), Color(0xFF18563D)],
         ),
         borderRadius: BorderRadius.only(
           bottomLeft: Radius.circular(23),
@@ -917,9 +813,7 @@ class _AssociationChatScreenState extends State<AssociationChatScreen> {
           IconButton(
             onPressed: () => Navigator.pop(context),
             icon: Icon(
-              isArabic
-                  ? Icons.arrow_forward_rounded
-                  : Icons.arrow_back_rounded,
+              isArabic ? Icons.arrow_forward_rounded : Icons.arrow_back_rounded,
               color: Colors.white,
             ),
           ),
@@ -960,11 +854,7 @@ class _AssociationChatScreenState extends State<AssociationChatScreen> {
                     ),
                     const SizedBox(width: 6),
                     Text(
-                      tr(
-                        'Conversation',
-                        'Conversation',
-                        'محادثة',
-                      ),
+                      tr('Conversation', 'Conversation', 'محادثة'),
                       style: TextStyle(
                         color: Colors.white.withValues(alpha: 0.82),
                         fontSize: 11,
@@ -978,10 +868,7 @@ class _AssociationChatScreenState extends State<AssociationChatScreen> {
           IconButton(
             onPressed: isLoading ? null : loadMessages,
             tooltip: tr('Actualiser', 'Refresh', 'تحديث'),
-            icon: const Icon(
-              Icons.refresh_rounded,
-              color: Colors.white,
-            ),
+            icon: const Icon(Icons.refresh_rounded, color: Colors.white),
           ),
         ],
       ),
@@ -1120,10 +1007,7 @@ class _AssociationChatScreenState extends State<AssociationChatScreen> {
                           color: Colors.white,
                         ),
                       )
-                    : const Icon(
-                        Icons.send_rounded,
-                        size: 21,
-                      ),
+                    : const Icon(Icons.send_rounded, size: 21),
               ),
             ),
           ],

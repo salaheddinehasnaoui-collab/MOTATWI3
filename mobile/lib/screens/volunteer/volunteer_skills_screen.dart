@@ -1,20 +1,17 @@
-
 import 'package:flutter/material.dart';
 
+import '../../models/skill_model.dart';
 import '../../services/api_service.dart';
 import '../../theme/app_colors.dart';
+import '../../widgets/common/custom_card.dart';
 
 class VolunteerSkillsScreen extends StatefulWidget {
   final String selectedLanguage;
 
-  const VolunteerSkillsScreen({
-    super.key,
-    this.selectedLanguage = 'Français',
-  });
+  const VolunteerSkillsScreen({super.key, this.selectedLanguage = 'Français'});
 
   @override
-  State<VolunteerSkillsScreen> createState() =>
-      _VolunteerSkillsScreenState();
+  State<VolunteerSkillsScreen> createState() => _VolunteerSkillsScreenState();
 }
 
 class _VolunteerSkillsScreenState extends State<VolunteerSkillsScreen> {
@@ -22,7 +19,7 @@ class _VolunteerSkillsScreenState extends State<VolunteerSkillsScreen> {
   bool isSaving = false;
 
   final Map<int, String> selectedSkills = {};
-  List<Map<String, dynamic>> skills = [];
+  List<SkillModel> skills = [];
 
   bool get isArabic => widget.selectedLanguage == 'العربية';
   bool get isEnglish => widget.selectedLanguage == 'English';
@@ -53,36 +50,34 @@ class _VolunteerSkillsScreenState extends State<VolunteerSkillsScreen> {
     if (response['success'] == true) {
       final data = response['data'];
 
-      final List<dynamic> receivedSkills =
-          data is Map && data['skills'] is List
-              ? data['skills']
-              : [];
+      final List<dynamic> receivedSkills = data is Map && data['skills'] is List
+          ? data['skills']
+          : [];
 
-      final List<Map<String, dynamic>> loadedSkills = [];
+      final loadedSkills = <SkillModel>[];
 
       selectedSkills.clear();
 
       for (final item in receivedSkills) {
         if (item is! Map) continue;
 
-        final skill = Map<String, dynamic>.from(item);
-        final id = int.tryParse(skill['id']?.toString() ?? '');
+        final skillData = Map<String, dynamic>.from(item);
+        final skill = SkillModel.fromJson(skillData);
+        final id = skill.id;
 
         if (id == null) continue;
 
         loadedSkills.add(skill);
 
-        final pivot = skill['pivot'];
-
-        final niveau = skill['niveau']?.toString() ??
-            (pivot is Map ? pivot['niveau']?.toString() : null);
-
-        final isSelected = skill['selected'] == true ||
+        final niveau = skill.niveau;
+        final isSelected =
+            skillData['selected'] == true ||
             (niveau != null && niveau.isNotEmpty);
 
         if (isSelected) {
-          selectedSkills[id] =
-              niveau == null || niveau.isEmpty ? 'beginner' : niveau;
+          selectedSkills[id] = niveau == null || niveau.isEmpty
+              ? 'beginner'
+              : niveau;
         }
       }
 
@@ -106,31 +101,9 @@ class _VolunteerSkillsScreenState extends State<VolunteerSkillsScreen> {
     }
   }
 
-  String skillName(Map<String, dynamic> skill) {
-    String name;
-
-    if (isArabic) {
-      name = skill['nom_ar']?.toString() ??
-          skill['ar']?.toString() ??
-          '';
-    } else if (isEnglish) {
-      name = skill['nom_en']?.toString() ??
-          skill['en']?.toString() ??
-          '';
-    } else {
-      name = skill['nom_fr']?.toString() ??
-          skill['fr']?.toString() ??
-          '';
-    }
-
-    if (name.isEmpty) {
-      name = skill['nom_fr']?.toString() ??
-          skill['nom_en']?.toString() ??
-          skill['nom_ar']?.toString() ??
-          'Skill ${skill['id']}';
-    }
-
-    return name;
+  String skillName(SkillModel skill) {
+    final name = skill.localizedName(widget.selectedLanguage);
+    return name.isNotEmpty ? name : 'Skill ${skill.id}';
   }
 
   void toggleSkill(int id, bool? checked) {
@@ -161,20 +134,15 @@ class _VolunteerSkillsScreenState extends State<VolunteerSkillsScreen> {
       isSaving = true;
     });
 
-    final List<Map<String, dynamic>> skillsToSend =
-        selectedSkills.entries.map((entry) {
-      return {
-        'skill_id': entry.key,
-        'niveau': entry.value,
-      };
+    final List<Map<String, dynamic>> skillsToSend = selectedSkills.entries.map((
+      entry,
+    ) {
+      return {'skill_id': entry.key, 'niveau': entry.value};
     }).toList();
 
-    final response = await ApiService.put(
-      'volunteer/skills',
-      {
-        'skills': skillsToSend,
-      },
-    );
+    final response = await ApiService.put('volunteer/skills', {
+      'skills': skillsToSend,
+    });
 
     if (!mounted) return;
 
@@ -210,8 +178,7 @@ class _VolunteerSkillsScreenState extends State<VolunteerSkillsScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message),
-        backgroundColor:
-            success ? AppColors.primary : AppColors.error,
+        backgroundColor: success ? AppColors.primary : AppColors.error,
         behavior: SnackBarBehavior.floating,
       ),
     );
@@ -222,18 +189,10 @@ class _VolunteerSkillsScreenState extends State<VolunteerSkillsScreen> {
 
     return Container(
       width: double.infinity,
-      padding: EdgeInsets.fromLTRB(
-        22,
-        safeAreaTop + 16,
-        22,
-        27,
-      ),
+      padding: EdgeInsets.fromLTRB(22, safeAreaTop + 16, 22, 27),
       decoration: const BoxDecoration(
         gradient: LinearGradient(
-          colors: [
-            Color(0xFF237A57),
-            Color(0xFF18563D),
-          ],
+          colors: [Color(0xFF237A57), Color(0xFF18563D)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -260,11 +219,7 @@ class _VolunteerSkillsScreenState extends State<VolunteerSkillsScreen> {
                   ),
                 ),
                 child: Text(
-                  getText(
-                    'MON ESPACE',
-                    'MY SPACE',
-                    'مساحتي',
-                  ),
+                  getText('MON ESPACE', 'MY SPACE', 'مساحتي'),
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 10,
@@ -294,11 +249,7 @@ class _VolunteerSkillsScreenState extends State<VolunteerSkillsScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      getText(
-                        'Mes compétences',
-                        'My skills',
-                        'مهاراتي',
-                      ),
+                      getText('Mes compétences', 'My skills', 'مهاراتي'),
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 22,
@@ -342,112 +293,91 @@ class _VolunteerSkillsScreenState extends State<VolunteerSkillsScreen> {
     );
   }
 
-  Widget buildSkillCard(Map<String, dynamic> skill) {
-    final int? id = int.tryParse(skill['id'].toString());
+  Widget buildSkillCard(SkillModel skill) {
+    final id = skill.id;
 
     if (id == null) return const SizedBox.shrink();
 
     final bool isSelected = selectedSkills.containsKey(id);
 
-    return Card(
-      surfaceTintColor: Colors.white,
-      clipBehavior: Clip.antiAlias,
+    return CustomCard(
       margin: const EdgeInsets.only(bottom: 10),
-      elevation: 1,
-      color: Colors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          children: [
-            CheckboxListTile(
-              value: isSelected,
-              activeColor: AppColors.primary,
-              contentPadding: EdgeInsets.zero,
-              controlAffinity: ListTileControlAffinity.leading,
-              title: Text(
-                skillName(skill),
-                style: const TextStyle(
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.darkGreen,
-                  fontSize: 15,
-                ),
+      padding: const EdgeInsets.all(12),
+      backgroundColor: Colors.white,
+      borderRadius: 14,
+      showBorder: true,
+      child: Column(
+        children: [
+          CheckboxListTile(
+            value: isSelected,
+            activeColor: AppColors.primary,
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            title: Text(
+              skillName(skill),
+              style: const TextStyle(
+                fontWeight: FontWeight.w600,
+                color: AppColors.darkGreen,
+                fontSize: 15,
               ),
-              onChanged:
-                  isSaving ? null : (value) => toggleSkill(id, value),
             ),
-            if (isSelected)
-              Padding(
-                padding: const EdgeInsets.only(
-                  left: 12,
-                  right: 12,
-                  bottom: 8,
-                ),
-                child: DropdownButtonFormField<String>(
-                  value: selectedSkills[id],
-                  isExpanded: true,
-                  decoration: InputDecoration(
-                    labelText: getText(
-                      'Votre niveau',
-                      'Your level',
-                      'مستواك',
-                    ),
-                    prefixIcon: const Icon(
-                      Icons.trending_up,
-                      color: AppColors.primary,
-                    ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
+            onChanged: isSaving ? null : (value) => toggleSkill(id, value),
+          ),
+          if (isSelected)
+            Padding(
+              padding: const EdgeInsets.only(left: 12, right: 12, bottom: 8),
+              child: DropdownButtonFormField<String>(
+                initialValue: selectedSkills[id],
+                isExpanded: true,
+                decoration: InputDecoration(
+                  labelText: getText('Votre niveau', 'Your level', 'مستواك'),
+                  prefixIcon: const Icon(
+                    Icons.trending_up,
+                    color: AppColors.primary,
                   ),
-                  items: [
-                    DropdownMenuItem(
-                      value: 'beginner',
-                      child: Text(levelName('beginner')),
-                    ),
-                    DropdownMenuItem(
-                      value: 'intermediate',
-                      child: Text(levelName('intermediate')),
-                    ),
-                    DropdownMenuItem(
-                      value: 'advanced',
-                      child: Text(levelName('advanced')),
-                    ),
-                  ],
-                  onChanged: isSaving
-                      ? null
-                      : (value) {
-                          if (value != null) {
-                            setState(() {
-                              selectedSkills[id] = value;
-                            });
-                          }
-                        },
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
+                items: [
+                  DropdownMenuItem(
+                    value: 'beginner',
+                    child: Text(levelName('beginner')),
+                  ),
+                  DropdownMenuItem(
+                    value: 'intermediate',
+                    child: Text(levelName('intermediate')),
+                  ),
+                  DropdownMenuItem(
+                    value: 'advanced',
+                    child: Text(levelName('advanced')),
+                  ),
+                ],
+                onChanged: isSaving
+                    ? null
+                    : (value) {
+                        if (value != null) {
+                          setState(() {
+                            selectedSkills[id] = value;
+                          });
+                        }
+                      },
               ),
-          ],
-        ),
+            ),
+        ],
       ),
     );
   }
 
   Widget _buildInfoCard() {
-    return Container(
-      width: double.infinity,
+    return CustomCard(
       padding: const EdgeInsets.all(15),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: AppColors.softShadow,
-      ),
+      backgroundColor: Colors.white,
+      borderRadius: 18,
+      boxShadow: AppColors.softShadow,
       child: Row(
         children: [
-          const Icon(
-            Icons.info_outline,
-            color: AppColors.primary,
-          ),
+          const Icon(Icons.info_outline, color: AppColors.primary),
           const SizedBox(width: 12),
           Expanded(
             child: Text(
@@ -492,9 +422,7 @@ class _VolunteerSkillsScreenState extends State<VolunteerSkillsScreen> {
             ElevatedButton.icon(
               onPressed: loadSkills,
               icon: const Icon(Icons.refresh),
-              label: Text(
-                getText('Réessayer', 'Retry', 'إعادة المحاولة'),
-              ),
+              label: Text(getText('Réessayer', 'Retry', 'إعادة المحاولة')),
             ),
           ],
         ),
@@ -506,18 +434,13 @@ class _VolunteerSkillsScreenState extends State<VolunteerSkillsScreen> {
   Widget build(BuildContext context) {
     return Theme(
       data: Theme.of(context).copyWith(
-        textTheme: Theme.of(context).textTheme.apply(
-              fontFamily:
-                  isArabic ? 'Cairo' : 'Inter',
-            ),
-        primaryTextTheme: Theme.of(context).primaryTextTheme.apply(
-              fontFamily:
-                  isArabic ? 'Cairo' : 'Inter',
-            ),
+        textTheme: Theme.of(context).textTheme
+            .apply(fontFamily: isArabic ? 'Cairo' : 'Inter'),
+        primaryTextTheme: Theme.of(context).primaryTextTheme
+            .apply(fontFamily: isArabic ? 'Cairo' : 'Inter'),
       ),
       child: Directionality(
-        textDirection:
-            isArabic ? TextDirection.rtl : TextDirection.ltr,
+        textDirection: isArabic ? TextDirection.rtl : TextDirection.ltr,
         child: Scaffold(
           backgroundColor: AppColors.background,
           body: Column(
@@ -531,84 +454,64 @@ class _VolunteerSkillsScreenState extends State<VolunteerSkillsScreen> {
                         ),
                       )
                     : skills.isEmpty
-                        ? _buildEmptyState()
-                        : Column(
-                            children: [
-                              Padding(
-                                padding: const EdgeInsets.fromLTRB(
-                                  16,
-                                  16,
-                                  16,
-                                  12,
-                                ),
-                                child: _buildInfoCard(),
-                              ),
-                              Expanded(
-                                child: RefreshIndicator(
-                                  color: AppColors.primary,
-                                  onRefresh: loadSkills,
-                                  child: ListView.builder(
-                                    physics:
-                                        const AlwaysScrollableScrollPhysics(),
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 16,
-                                    ),
-                                    itemCount: skills.length,
-                                    itemBuilder: (context, index) {
-                                      return buildSkillCard(
-                                        skills[index],
-                                      );
-                                    },
-                                  ),
-                                ),
-                              ),
-                              Padding(
-                                padding: const EdgeInsets.fromLTRB(
-                                  16,
-                                  10,
-                                  16,
-                                  16,
-                                ),
-                                child: SizedBox(
-                                  width: double.infinity,
-                                  height: 52,
-                                  child: ElevatedButton(
-                                    onPressed:
-                                        isSaving ? null : saveSkills,
-                                    style: ElevatedButton.styleFrom(
-                                      backgroundColor: AppColors.primary,
-                                      foregroundColor: Colors.white,
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius:
-                                            BorderRadius.circular(14),
-                                      ),
-                                    ),
-                                    child: isSaving
-                                        ? const SizedBox(
-                                            width: 22,
-                                            height: 22,
-                                            child:
-                                                CircularProgressIndicator(
-                                              color: Colors.white,
-                                              strokeWidth: 2,
-                                            ),
-                                          )
-                                        : Text(
-                                            getText(
-                                              'Enregistrer',
-                                              'Save',
-                                              'حفظ',
-                                            ),
-                                            style: const TextStyle(
-                                              fontSize: 16,
-                                              fontWeight: FontWeight.bold,
-                                            ),
-                                          ),
-                                  ),
-                                ),
-                              ),
-                            ],
+                    ? _buildEmptyState()
+                    : Column(
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+                            child: _buildInfoCard(),
                           ),
+                          Expanded(
+                            child: RefreshIndicator(
+                              color: AppColors.primary,
+                              onRefresh: loadSkills,
+                              child: ListView.builder(
+                                physics: const AlwaysScrollableScrollPhysics(),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                ),
+                                itemCount: skills.length,
+                                itemBuilder: (context, index) {
+                                  return buildSkillCard(skills[index]);
+                                },
+                              ),
+                            ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+                            child: SizedBox(
+                              width: double.infinity,
+                              height: 52,
+                              child: ElevatedButton(
+                                onPressed: isSaving ? null : saveSkills,
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: AppColors.primary,
+                                  foregroundColor: Colors.white,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(14),
+                                  ),
+                                ),
+                                child: isSaving
+                                    ? const SizedBox(
+                                        width: 22,
+                                        height: 22,
+                                        child: CircularProgressIndicator(
+                                          color: Colors.white,
+                                          strokeWidth: 2,
+                                        ),
+                                      )
+                                    : Text(
+                                        getText('Enregistrer', 'Save', 'حفظ'),
+                                        style: const TextStyle(
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
               ),
             ],
           ),

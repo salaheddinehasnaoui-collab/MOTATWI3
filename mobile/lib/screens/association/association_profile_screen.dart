@@ -1,8 +1,12 @@
-
 import 'package:flutter/material.dart';
 
+import '../../models/association_model.dart';
+import '../../models/city_model.dart';
 import '../../services/api_service.dart';
 import '../../theme/app_colors.dart';
+import '../../widgets/common/app_dropdown.dart';
+import '../../widgets/common/app_text_field.dart';
+import '../../widgets/common/custom_card.dart';
 import '../welcome_screen.dart';
 
 class AssociationProfileScreen extends StatefulWidget {
@@ -18,8 +22,7 @@ class AssociationProfileScreen extends StatefulWidget {
       _AssociationProfileScreenState();
 }
 
-class _AssociationProfileScreenState
-    extends State<AssociationProfileScreen> {
+class _AssociationProfileScreenState extends State<AssociationProfileScreen> {
   final _formKey = GlobalKey<FormState>();
 
   final nomController = TextEditingController();
@@ -33,7 +36,7 @@ class _AssociationProfileScreenState
   bool isLoggingOut = false;
 
   int? selectedCityId;
-  List<Map<String, dynamic>> cities = [];
+  List<CityModel> cities = [];
 
   String verificationStatus = 'pending';
   String? logoUrl;
@@ -69,22 +72,25 @@ class _AssociationProfileScreenState
     return {};
   }
 
-  List<Map<String, dynamic>> extractList(
-    dynamic response,
-    String key,
-  ) {
+  List<CityModel> extractCities(dynamic response, String key) {
     final data = asMap(response);
     final value = data[key];
 
     if (value is List) {
-      return value.map((e) => asMap(e)).toList();
+      return value
+          .whereType<Map>()
+          .map((city) => CityModel.fromJson(Map<String, dynamic>.from(city)))
+          .toList();
     }
 
     final pagination = asMap(value);
     final items = pagination['data'];
 
     if (items is List) {
-      return items.map((e) => asMap(e)).toList();
+      return items
+          .whereType<Map>()
+          .map((city) => CityModel.fromJson(Map<String, dynamic>.from(city)))
+          .toList();
     }
 
     return [];
@@ -105,28 +111,22 @@ class _AssociationProfileScreenState
 
       if (results[0]['success'] == true) {
         final data = asMap(results[0]['data']);
-        final association = asMap(
+        final associationData = asMap(
           data['association'] ?? data['profile'] ?? data['data'],
         );
 
-        final profile = association.isNotEmpty ? association : data;
-
-        nomController.text = profile['nom']?.toString() ?? '';
-        descriptionController.text =
-            profile['description']?.toString() ?? '';
-        emailController.text = profile['email']?.toString() ?? '';
-        telephoneController.text =
-            profile['telephone']?.toString() ?? '';
-        adresseController.text = profile['adresse']?.toString() ?? '';
-
-        selectedCityId = int.tryParse(
-          profile['city_id']?.toString() ?? '',
+        final profile = AssociationModel.fromJson(
+          associationData.isNotEmpty ? associationData : data,
         );
 
-        verificationStatus =
-            profile['statut_verification']?.toString() ?? 'pending';
-
-        logoUrl = profile['logo']?.toString();
+        nomController.text = profile.nom;
+        descriptionController.text = profile.description ?? '';
+        emailController.text = profile.email ?? '';
+        telephoneController.text = profile.telephone ?? '';
+        adresseController.text = profile.adresse ?? '';
+        selectedCityId = profile.cityId;
+        verificationStatus = profile.statut;
+        logoUrl = profile.logo;
       } else {
         showMessage(
           results[0]['message']?.toString() ??
@@ -140,7 +140,7 @@ class _AssociationProfileScreenState
       }
 
       if (results[1]['success'] == true) {
-        cities = extractList(results[1]['data'], 'cities');
+        cities = extractCities(results[1]['data'], 'cities');
       }
     } catch (e) {
       debugPrint('Association profile loading error: $e');
@@ -162,26 +162,8 @@ class _AssociationProfileScreenState
     }
   }
 
-  String cityName(Map<String, dynamic> city) {
-    if (isArabic) {
-      return city['nom_ar']?.toString() ??
-          city['nom_fr']?.toString() ??
-          city['nom_en']?.toString() ??
-          '';
-    }
-
-    if (isEnglish) {
-      return city['nom_en']?.toString() ??
-          city['nom_fr']?.toString() ??
-          city['nom_ar']?.toString() ??
-          '';
-    }
-
-    return city['nom_fr']?.toString() ??
-        city['nom_en']?.toString() ??
-        city['nom_ar']?.toString() ??
-        '';
-  }
+  String cityName(CityModel city) =>
+      city.localizedName(widget.selectedLanguage);
 
   String get verificationLabel {
     switch (verificationStatus) {
@@ -278,10 +260,7 @@ class _AssociationProfileScreenState
     };
 
     try {
-      final response = await ApiService.put(
-        'association/profile',
-        body,
-      );
+      final response = await ApiService.put('association/profile', body);
 
       if (!mounted) return;
 
@@ -388,9 +367,8 @@ class _AssociationProfileScreenState
 
     Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute(
-        builder: (_) => WelcomeScreen(
-          selectedLanguage: widget.selectedLanguage,
-        ),
+        builder: (_) =>
+            WelcomeScreen(selectedLanguage: widget.selectedLanguage),
       ),
       (route) => false,
     );
@@ -402,12 +380,9 @@ class _AssociationProfileScreenState
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message),
-        backgroundColor:
-            isError ? AppColors.error : AppColors.primary,
+        backgroundColor: isError ? AppColors.error : AppColors.primary,
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
     );
   }
@@ -421,14 +396,10 @@ class _AssociationProfileScreenState
             width: 38,
             height: 38,
             decoration: BoxDecoration(
-              color: AppColors.primary.withOpacity(0.10),
+              color: AppColors.primary.withValues(alpha: 0.10),
               borderRadius: BorderRadius.circular(12),
             ),
-            child: Icon(
-              icon,
-              color: AppColors.primary,
-              size: 20,
-            ),
+            child: Icon(icon, color: AppColors.primary, size: 20),
           ),
           const SizedBox(width: 11),
           Expanded(
@@ -456,59 +427,13 @@ class _AssociationProfileScreenState
   }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 15),
-      child: TextFormField(
+      child: AppTextField(
         controller: controller,
         maxLines: maxLines,
-        keyboardType: keyboardType,
+        keyboardType: keyboardType ?? TextInputType.text,
         validator: validator,
-        style: const TextStyle(
-          fontSize: 14,
-          color: AppColors.darkGreen,
-        ),
-        decoration: InputDecoration(
-          labelText: label,
-          prefixIcon: Icon(
-            icon,
-            color: AppColors.primary,
-            size: 21,
-          ),
-          filled: true,
-          fillColor: AppColors.background,
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 15,
-            vertical: 16,
-          ),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
-            borderSide: BorderSide.none,
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
-            borderSide: BorderSide(
-              color: Colors.grey.shade200,
-            ),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
-            borderSide: const BorderSide(
-              color: AppColors.primary,
-              width: 1.4,
-            ),
-          ),
-          errorBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
-            borderSide: const BorderSide(
-              color: AppColors.error,
-            ),
-          ),
-          focusedErrorBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
-            borderSide: const BorderSide(
-              color: AppColors.error,
-              width: 1.4,
-            ),
-          ),
-        ),
+        label: label,
+        prefixIcon: icon,
       ),
     );
   }
@@ -518,11 +443,9 @@ class _AssociationProfileScreenState
       width: double.infinity,
       padding: const EdgeInsets.all(17),
       decoration: BoxDecoration(
-        color: verificationColor.withOpacity(0.09),
+        color: verificationColor.withValues(alpha: 0.09),
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: verificationColor.withOpacity(0.25),
-        ),
+        border: Border.all(color: verificationColor.withValues(alpha: 0.25)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -531,14 +454,10 @@ class _AssociationProfileScreenState
             width: 43,
             height: 43,
             decoration: BoxDecoration(
-              color: verificationColor.withOpacity(0.13),
+              color: verificationColor.withValues(alpha: 0.13),
               borderRadius: BorderRadius.circular(13),
             ),
-            child: Icon(
-              verificationIcon,
-              color: verificationColor,
-              size: 24,
-            ),
+            child: Icon(verificationIcon, color: verificationColor, size: 24),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -571,24 +490,17 @@ class _AssociationProfileScreenState
   }
 
   Widget buildLogo() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(
-        horizontal: 18,
-        vertical: 22,
-      ),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.grey.shade100),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.035),
-            blurRadius: 14,
-            offset: const Offset(0, 5),
-          ),
-        ],
-      ),
+    return CustomCard(
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 22),
+      borderRadius: 20,
+      showBorder: true,
+      boxShadow: [
+        BoxShadow(
+          color: Colors.black.withValues(alpha: 0.035),
+          blurRadius: 14,
+          offset: const Offset(0, 5),
+        ),
+      ],
       child: Column(
         children: [
           Container(
@@ -596,17 +508,16 @@ class _AssociationProfileScreenState
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               border: Border.all(
-                color: AppColors.primary.withOpacity(0.2),
+                color: AppColors.primary.withValues(alpha: 0.2),
                 width: 2,
               ),
             ),
             child: CircleAvatar(
               radius: 43,
-              backgroundColor: AppColors.primary.withOpacity(0.10),
-              backgroundImage:
-                  logoUrl != null && logoUrl!.isNotEmpty
-                      ? NetworkImage(logoUrl!)
-                      : null,
+              backgroundColor: AppColors.primary.withValues(alpha: 0.10),
+              backgroundImage: logoUrl != null && logoUrl!.isNotEmpty
+                  ? NetworkImage(logoUrl!)
+                  : null,
               child: logoUrl == null || logoUrl!.isEmpty
                   ? const Icon(
                       Icons.business_outlined,
@@ -648,53 +559,18 @@ class _AssociationProfileScreenState
   Widget buildCityDropdown() {
     return Padding(
       padding: const EdgeInsets.only(bottom: 18),
-      child: DropdownButtonFormField<int>(
-        value: cities.any(
-          (city) =>
-              int.tryParse(city['id'].toString()) == selectedCityId,
-        )
+      child: AppDropdown<int>(
+        label: tr('Ville', 'City', 'المدينة'),
+        value: cities.any((city) => city.id == selectedCityId)
             ? selectedCityId
             : null,
-        isExpanded: true,
-        decoration: InputDecoration(
-          labelText: tr('Ville', 'City', 'المدينة'),
-          prefixIcon: const Icon(
-            Icons.location_city_outlined,
-            color: AppColors.primary,
-          ),
-          filled: true,
-          fillColor: AppColors.background,
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 15,
-            vertical: 15,
-          ),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
-            borderSide: BorderSide.none,
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
-            borderSide: BorderSide(color: Colors.grey.shade200),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
-            borderSide: const BorderSide(
-              color: AppColors.primary,
-              width: 1.4,
-            ),
-          ),
-        ),
-        items: cities.map((city) {
-          final id = int.tryParse(city['id'].toString());
-
-          if (id == null) return null;
-
+        items: cities.where((city) => city.id != null).map((city) {
           return DropdownMenuItem<int>(
-            value: id,
+            value: city.id,
             child: Text(cityName(city)),
           );
-        }).whereType<DropdownMenuItem<int>>().toList(),
-        onChanged: (value) {
+        }).toList(),
+        onChanged: (int? value) {
           setState(() => selectedCityId = value);
         },
         validator: (value) {
@@ -735,10 +611,7 @@ class _AssociationProfileScreenState
                   'Save changes',
                   'حفظ التغييرات',
                 ),
-          style: const TextStyle(
-            fontWeight: FontWeight.bold,
-            fontSize: 14,
-          ),
+          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
         ),
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColors.primary,
@@ -770,23 +643,13 @@ class _AssociationProfileScreenState
             : const Icon(Icons.logout, size: 20),
         label: Text(
           isLoggingOut
-              ? tr(
-                  'Déconnexion...',
-                  'Logging out...',
-                  'جارٍ تسجيل الخروج...',
-                )
-              : tr(
-                  'Se déconnecter',
-                  'Log out',
-                  'تسجيل الخروج',
-                ),
+              ? tr('Déconnexion...', 'Logging out...', 'جارٍ تسجيل الخروج...')
+              : tr('Se déconnecter', 'Log out', 'تسجيل الخروج'),
           style: const TextStyle(fontWeight: FontWeight.bold),
         ),
         style: OutlinedButton.styleFrom(
           foregroundColor: AppColors.error,
-          side: BorderSide(
-            color: AppColors.error.withOpacity(0.5),
-          ),
+          side: BorderSide(color: AppColors.error.withValues(alpha: 0.5)),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
           ),
@@ -796,21 +659,17 @@ class _AssociationProfileScreenState
   }
 
   Widget buildFormCard() {
-    return Container(
-      width: double.infinity,
+    return CustomCard(
       padding: const EdgeInsets.all(17),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.grey.shade100),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.025),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+      borderRadius: 20,
+      showBorder: true,
+      boxShadow: [
+        BoxShadow(
+          color: Colors.black.withValues(alpha: 0.025),
+          blurRadius: 12,
+          offset: const Offset(0, 4),
+        ),
+      ],
       child: Form(
         key: _formKey,
         child: Column(
@@ -851,19 +710,11 @@ class _AssociationProfileScreenState
             ),
             const SizedBox(height: 5),
             buildSectionTitle(
-              tr(
-                'Coordonnées',
-                'Contact information',
-                'معلومات الاتصال',
-              ),
+              tr('Coordonnées', 'Contact information', 'معلومات الاتصال'),
               Icons.contact_mail_outlined,
             ),
             buildTextField(
-              label: tr(
-                'Adresse e-mail',
-                'Email address',
-                'البريد الإلكتروني',
-              ),
+              label: tr('Adresse e-mail', 'Email address', 'البريد الإلكتروني'),
               icon: Icons.email_outlined,
               controller: emailController,
               keyboardType: TextInputType.emailAddress,
@@ -888,11 +739,7 @@ class _AssociationProfileScreenState
               },
             ),
             buildTextField(
-              label: tr(
-                'Téléphone',
-                'Phone number',
-                'رقم الهاتف',
-              ),
+              label: tr('Téléphone', 'Phone number', 'رقم الهاتف'),
               icon: Icons.phone_outlined,
               controller: telephoneController,
               keyboardType: TextInputType.phone,
@@ -921,14 +768,11 @@ class _AssociationProfileScreenState
   }
 
   Widget buildAccountCard() {
-    return Container(
-      width: double.infinity,
+    return CustomCard(
       padding: const EdgeInsets.all(17),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.grey.shade100),
-      ),
+      borderRadius: 20,
+      showBorder: true,
+      boxShadow: const [],
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -946,12 +790,10 @@ class _AssociationProfileScreenState
   Widget build(BuildContext context) {
     return Theme(
       data: Theme.of(context).copyWith(
-        textTheme: Theme.of(context).textTheme.apply(
-          fontFamily: isArabic ? 'Cairo' : 'Inter',
-        ),
-        primaryTextTheme: Theme.of(context).primaryTextTheme.apply(
-          fontFamily: isArabic ? 'Cairo' : 'Inter',
-        ),
+        textTheme: Theme.of(context).textTheme
+            .apply(fontFamily: isArabic ? 'Cairo' : 'Inter'),
+        primaryTextTheme: Theme.of(context).primaryTextTheme
+            .apply(fontFamily: isArabic ? 'Cairo' : 'Inter'),
       ),
       child: Directionality(
         textDirection: isArabic ? TextDirection.rtl : TextDirection.ltr,
@@ -959,9 +801,7 @@ class _AssociationProfileScreenState
           backgroundColor: AppColors.background,
           body: isLoading
               ? const Center(
-                  child: CircularProgressIndicator(
-                    color: AppColors.primary,
-                  ),
+                  child: CircularProgressIndicator(color: AppColors.primary),
                 )
               : RefreshIndicator(
                   onRefresh: loadProfile,
@@ -988,11 +828,7 @@ class _AssociationProfileScreenState
                           IconButton(
                             onPressed: isLoading ? null : loadProfile,
                             icon: const Icon(Icons.refresh),
-                            tooltip: tr(
-                              'Actualiser',
-                              'Refresh',
-                              'تحديث',
-                            ),
+                            tooltip: tr('Actualiser', 'Refresh', 'تحديث'),
                           ),
                         ],
                         flexibleSpace: FlexibleSpaceBar(
@@ -1001,10 +837,7 @@ class _AssociationProfileScreenState
                               gradient: LinearGradient(
                                 begin: Alignment.topLeft,
                                 end: Alignment.bottomRight,
-                                colors: [
-                                  Color(0xFF0F5C37),
-                                  Color(0xFF1B7F4D),
-                                ],
+                                colors: [Color(0xFF0F5C37), Color(0xFF1B7F4D)],
                               ),
                               borderRadius: BorderRadius.vertical(
                                 bottom: Radius.circular(25),
@@ -1014,9 +847,7 @@ class _AssociationProfileScreenState
                               child: Align(
                                 alignment: Alignment.bottomCenter,
                                 child: Padding(
-                                  padding: const EdgeInsets.only(
-                                    bottom: 15,
-                                  ),
+                                  padding: const EdgeInsets.only(bottom: 15),
                                   child: Text(
                                     tr(
                                       'Gérez les informations de votre association',
@@ -1025,7 +856,9 @@ class _AssociationProfileScreenState
                                     ),
                                     textAlign: TextAlign.center,
                                     style: TextStyle(
-                                      color: Colors.white.withOpacity(0.85),
+                                      color: Colors.white.withValues(
+                                        alpha: 0.85,
+                                      ),
                                       fontSize: 11,
                                     ),
                                   ),

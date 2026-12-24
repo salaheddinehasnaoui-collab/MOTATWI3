@@ -1,17 +1,15 @@
-
 import 'package:flutter/material.dart';
 
+import '../../models/user_model.dart';
 import '../../services/api_service.dart';
 import '../../theme/app_colors.dart';
+import '../../widgets/common/custom_card.dart';
 import '../welcome_screen.dart';
 
 class AdminProfileScreen extends StatefulWidget {
   final String selectedLanguage;
 
-  const AdminProfileScreen({
-    super.key,
-    this.selectedLanguage = 'Français',
-  });
+  const AdminProfileScreen({super.key, this.selectedLanguage = 'Français'});
 
   @override
   State<AdminProfileScreen> createState() => _AdminProfileScreenState();
@@ -23,6 +21,7 @@ class _AdminProfileScreenState extends State<AdminProfileScreen> {
   String? errorMessage;
 
   Map<String, dynamic> admin = {};
+  UserModel? adminModel;
 
   bool get isArabic => widget.selectedLanguage == 'العربية';
   bool get isEnglish => widget.selectedLanguage == 'English';
@@ -40,9 +39,7 @@ class _AdminProfileScreenState extends State<AdminProfileScreen> {
   }
 
   String get fullName {
-    final first = admin['prenom']?.toString() ?? '';
-    final last = admin['nom']?.toString() ?? '';
-    final name = '$first $last'.trim();
+    final name = adminModel?.fullName ?? '';
 
     if (name.isNotEmpty) return name;
 
@@ -51,14 +48,22 @@ class _AdminProfileScreenState extends State<AdminProfileScreen> {
         tr('Administrateur', 'Administrator', 'المسؤول');
   }
 
-  String get email => admin['email']?.toString() ??
-      tr('Non renseigné', 'Not specified', 'غير محدد');
+  String get email {
+    final value = adminModel?.email;
+    return value == null || value.isEmpty
+        ? tr('Non renseigné', 'Not specified', 'غير محدد')
+        : value;
+  }
 
-  String get phone => admin['telephone']?.toString() ??
-      tr('Non renseigné', 'Not specified', 'غير محدد');
+  String get phone {
+    final value = adminModel?.telephone;
+    return value == null || value.isEmpty
+        ? tr('Non renseigné', 'Not specified', 'غير محدد')
+        : value;
+  }
 
   String get language {
-    switch (admin['langue']?.toString()) {
+    switch (adminModel?.langue) {
       case 'ar':
         return 'العربية';
       case 'en':
@@ -91,18 +96,19 @@ class _AdminProfileScreenState extends State<AdminProfileScreen> {
 
       if (response['success'] == true) {
         final data = asMap(response['data']);
-        final user = asMap(
-          data['user'] ?? data['profile'] ?? data['data'],
-        );
+        final user = asMap(data['user'] ?? data['profile'] ?? data['data']);
 
+        final profile = user.isNotEmpty ? user : data;
         setState(() {
-          admin = user.isNotEmpty ? user : data;
+          admin = profile;
+          adminModel = UserModel.fromJson(profile);
           isLoading = false;
         });
       } else {
         setState(() {
           isLoading = false;
-          errorMessage = response['message']?.toString() ??
+          errorMessage =
+              response['message']?.toString() ??
               tr(
                 'Impossible de récupérer le profil.',
                 'Unable to retrieve profile.',
@@ -132,9 +138,7 @@ class _AdminProfileScreenState extends State<AdminProfileScreen> {
         content: Text(message),
         backgroundColor: error ? AppColors.error : AppColors.primary,
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
     );
   }
@@ -143,15 +147,10 @@ class _AdminProfileScreenState extends State<AdminProfileScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Row(
           children: [
-            const Icon(
-              Icons.logout_rounded,
-              color: AppColors.error,
-            ),
+            const Icon(Icons.logout_rounded, color: AppColors.error),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
@@ -211,9 +210,8 @@ class _AdminProfileScreenState extends State<AdminProfileScreen> {
 
         Navigator.of(context).pushAndRemoveUntil(
           MaterialPageRoute(
-            builder: (_) => WelcomeScreen(
-              selectedLanguage: widget.selectedLanguage,
-            ),
+            builder: (_) =>
+                WelcomeScreen(selectedLanguage: widget.selectedLanguage),
           ),
           (route) => false,
         );
@@ -250,12 +248,10 @@ class _AdminProfileScreenState extends State<AdminProfileScreen> {
   Widget build(BuildContext context) {
     return Theme(
       data: Theme.of(context).copyWith(
-        textTheme: Theme.of(context).textTheme.apply(
-              fontFamily: isArabic ? 'Cairo' : 'Inter',
-            ),
-        primaryTextTheme: Theme.of(context).primaryTextTheme.apply(
-              fontFamily: isArabic ? 'Cairo' : 'Inter',
-            ),
+        textTheme: Theme.of(context).textTheme
+            .apply(fontFamily: isArabic ? 'Cairo' : 'Inter'),
+        primaryTextTheme: Theme.of(context).primaryTextTheme
+            .apply(fontFamily: isArabic ? 'Cairo' : 'Inter'),
       ),
       child: Directionality(
         textDirection: isArabic ? TextDirection.rtl : TextDirection.ltr,
@@ -269,10 +265,7 @@ class _AdminProfileScreenState extends State<AdminProfileScreen> {
                 gradient: LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
-                  colors: [
-                    Color(0xFF0F5C37),
-                    Color(0xFF1B7F4D),
-                  ],
+                  colors: [Color(0xFF0F5C37), Color(0xFF1B7F4D)],
                 ),
               ),
             ),
@@ -300,13 +293,11 @@ class _AdminProfileScreenState extends State<AdminProfileScreen> {
           ),
           body: isLoading
               ? const Center(
-                  child: CircularProgressIndicator(
-                    color: AppColors.primary,
-                  ),
+                  child: CircularProgressIndicator(color: AppColors.primary),
                 )
               : errorMessage != null
-                  ? _buildError()
-                  : _buildProfile(),
+              ? _buildError()
+              : _buildProfile(),
         ),
       ),
     );
@@ -344,9 +335,7 @@ class _AdminProfileScreenState extends State<AdminProfileScreen> {
             ElevatedButton.icon(
               onPressed: loadProfile,
               icon: const Icon(Icons.refresh),
-              label: Text(
-                tr('Réessayer', 'Retry', 'إعادة المحاولة'),
-              ),
+              label: Text(tr('Réessayer', 'Retry', 'إعادة المحاولة')),
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primary,
                 foregroundColor: Colors.white,
@@ -391,11 +380,7 @@ class _AdminProfileScreenState extends State<AdminProfileScreen> {
             const SizedBox(height: 12),
 
             _infoField(
-              label: tr(
-                'Adresse e-mail',
-                'Email address',
-                'البريد الإلكتروني',
-              ),
+              label: tr('Adresse e-mail', 'Email address', 'البريد الإلكتروني'),
               value: email,
               icon: Icons.email_outlined,
             ),
@@ -409,11 +394,7 @@ class _AdminProfileScreenState extends State<AdminProfileScreen> {
             const SizedBox(height: 12),
 
             _infoField(
-              label: tr(
-                'Langue du compte',
-                'Account language',
-                'لغة الحساب',
-              ),
+              label: tr('Langue du compte', 'Account language', 'لغة الحساب'),
               value: language,
               icon: Icons.language_rounded,
             ),
@@ -452,11 +433,7 @@ class _AdminProfileScreenState extends State<AdminProfileScreen> {
 
             _settingsTile(
               icon: Icons.notifications_outlined,
-              title: tr(
-                'Notifications',
-                'Notifications',
-                'الإشعارات',
-              ),
+              title: tr('Notifications', 'Notifications', 'الإشعارات'),
               subtitle: tr(
                 'Préférences de notification',
                 'Notification preferences',
@@ -473,11 +450,7 @@ class _AdminProfileScreenState extends State<AdminProfileScreen> {
 
             _settingsTile(
               icon: Icons.info_outline_rounded,
-              title: tr(
-                'À propos de MOTATWI3',
-                'About MOTATWI3',
-                'حول متطوع',
-              ),
+              title: tr('À propos de MOTATWI3', 'About MOTATWI3', 'حول متطوع'),
               subtitle: tr(
                 'Informations sur la plateforme',
                 'Platform information',
@@ -514,10 +487,7 @@ class _AdminProfileScreenState extends State<AdminProfileScreen> {
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [
-            Color(0xFF0F5C37),
-            Color(0xFF237A57),
-          ],
+          colors: [Color(0xFF0F5C37), Color(0xFF237A57)],
         ),
         borderRadius: BorderRadius.circular(22),
         boxShadow: [
@@ -561,16 +531,11 @@ class _AdminProfileScreenState extends State<AdminProfileScreen> {
           ),
           const SizedBox(height: 6),
           Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 13,
-              vertical: 6,
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 6),
             decoration: BoxDecoration(
               color: Colors.white.withValues(alpha: 0.16),
               borderRadius: BorderRadius.circular(20),
-              border: Border.all(
-                color: Colors.white.withValues(alpha: 0.25),
-              ),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -582,11 +547,7 @@ class _AdminProfileScreenState extends State<AdminProfileScreen> {
                 ),
                 const SizedBox(width: 6),
                 Text(
-                  tr(
-                    'Administrateur',
-                    'Administrator',
-                    'المسؤول',
-                  ),
+                  tr('Administrateur', 'Administrator', 'المسؤول'),
                   style: const TextStyle(
                     color: Colors.white,
                     fontWeight: FontWeight.w600,
@@ -629,22 +590,11 @@ class _AdminProfileScreenState extends State<AdminProfileScreen> {
                   color: AppColors.error,
                 ),
               )
-            : const Icon(
-                Icons.logout_rounded,
-                color: AppColors.error,
-              ),
+            : const Icon(Icons.logout_rounded, color: AppColors.error),
         label: Text(
           isLoggingOut
-              ? tr(
-                  'Déconnexion...',
-                  'Logging out...',
-                  'جار تسجيل الخروج...',
-                )
-              : tr(
-                  'Déconnexion',
-                  'Logout',
-                  'تسجيل الخروج',
-                ),
+              ? tr('Déconnexion...', 'Logging out...', 'جار تسجيل الخروج...')
+              : tr('Déconnexion', 'Logout', 'تسجيل الخروج'),
           style: const TextStyle(
             color: AppColors.error,
             fontWeight: FontWeight.bold,
@@ -652,9 +602,7 @@ class _AdminProfileScreenState extends State<AdminProfileScreen> {
           ),
         ),
         style: OutlinedButton.styleFrom(
-          side: BorderSide(
-            color: AppColors.error.withValues(alpha: 0.5),
-          ),
+          side: BorderSide(color: AppColors.error.withValues(alpha: 0.5)),
           backgroundColor: AppColors.error.withValues(alpha: 0.04),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
@@ -671,9 +619,7 @@ class _AdminProfileScreenState extends State<AdminProfileScreen> {
       decoration: BoxDecoration(
         color: AppColors.accent.withValues(alpha: 0.11),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: AppColors.accent.withValues(alpha: 0.20),
-        ),
+        border: Border.all(color: AppColors.accent.withValues(alpha: 0.20)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -713,11 +659,7 @@ class _AdminProfileScreenState extends State<AdminProfileScreen> {
             color: AppColors.primary.withValues(alpha: 0.10),
             borderRadius: BorderRadius.circular(10),
           ),
-          child: Icon(
-            icon,
-            color: AppColors.primary,
-            size: 19,
-          ),
+          child: Icon(icon, color: AppColors.primary, size: 19),
         ),
         const SizedBox(width: 10),
         Expanded(
@@ -739,20 +681,11 @@ class _AdminProfileScreenState extends State<AdminProfileScreen> {
     required String value,
     required IconData icon,
   }) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(
-        horizontal: 15,
-        vertical: 15,
-      ),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: AppColors.primary.withValues(alpha: 0.08),
-        ),
-        boxShadow: AppColors.softShadow,
-      ),
+    return CustomCard(
+      padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 15),
+      borderRadius: 16,
+      showBorder: true,
+      boxShadow: AppColors.softShadow,
       child: Row(
         children: [
           Container(
@@ -762,11 +695,7 @@ class _AdminProfileScreenState extends State<AdminProfileScreen> {
               color: AppColors.primary.withValues(alpha: 0.09),
               borderRadius: BorderRadius.circular(12),
             ),
-            child: Icon(
-              icon,
-              color: AppColors.primary,
-              size: 21,
-            ),
+            child: Icon(icon, color: AppColors.primary, size: 21),
           ),
           const SizedBox(width: 13),
           Expanded(
@@ -808,16 +737,11 @@ class _AdminProfileScreenState extends State<AdminProfileScreen> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: AppColors.primary.withValues(alpha: 0.08),
-        ),
+        border: Border.all(color: AppColors.primary.withValues(alpha: 0.08)),
         boxShadow: AppColors.softShadow,
       ),
       child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 15,
-          vertical: 6,
-        ),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 6),
         leading: Container(
           width: 42,
           height: 42,
@@ -825,11 +749,7 @@ class _AdminProfileScreenState extends State<AdminProfileScreen> {
             color: AppColors.primary.withValues(alpha: 0.09),
             borderRadius: BorderRadius.circular(12),
           ),
-          child: Icon(
-            icon,
-            color: AppColors.primary,
-            size: 21,
-          ),
+          child: Icon(icon, color: AppColors.primary, size: 21),
         ),
         title: Text(
           title,
@@ -841,15 +761,10 @@ class _AdminProfileScreenState extends State<AdminProfileScreen> {
         ),
         subtitle: Text(
           subtitle,
-          style: const TextStyle(
-            fontSize: 11,
-            color: AppColors.secondaryText,
-          ),
+          style: const TextStyle(fontSize: 11, color: AppColors.secondaryText),
         ),
         trailing: Icon(
-          isArabic
-              ? Icons.chevron_left_rounded
-              : Icons.chevron_right_rounded,
+          isArabic ? Icons.chevron_left_rounded : Icons.chevron_right_rounded,
           color: AppColors.secondaryText,
         ),
         onTap: onTap,

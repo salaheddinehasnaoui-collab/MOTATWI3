@@ -1,7 +1,8 @@
-
 import 'package:flutter/material.dart';
 
+import '../../models/user_model.dart';
 import '../../services/api_service.dart';
+import '../../widgets/common/custom_card.dart';
 
 const Color _profileGreen = Color(0xFF237A57);
 const Color _darkGreen = Color(0xFF18563D);
@@ -148,8 +149,10 @@ class _VolunteerMessagesScreenState extends State<VolunteerMessagesScreen> {
 
   String _contactName(dynamic conversation) {
     final user = _otherParticipant(conversation);
+    final name = UserModel.fromJson(user).fullName;
 
     return user['name']?.toString() ??
+        (name.isNotEmpty ? name : null) ??
         user['nom']?.toString() ??
         _tr(widget.selectedLanguage, 'Association', 'Association', 'جمعية');
   }
@@ -226,18 +229,10 @@ class _VolunteerMessagesScreenState extends State<VolunteerMessagesScreen> {
 
     return Container(
       width: double.infinity,
-      padding: EdgeInsets.fromLTRB(
-        22,
-        safeTop + 16,
-        22,
-        27,
-      ),
+      padding: EdgeInsets.fromLTRB(22, safeTop + 16, 22, 27),
       decoration: const BoxDecoration(
         gradient: LinearGradient(
-          colors: [
-            Color(0xFF237A57),
-            Color(0xFF18563D),
-          ],
+          colors: [Color(0xFF237A57), Color(0xFF18563D)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -309,12 +304,7 @@ class _VolunteerMessagesScreenState extends State<VolunteerMessagesScreen> {
               ),
               const SizedBox(height: 10),
               Text(
-                _tr(
-                  widget.selectedLanguage,
-                  'Messages',
-                  'Messages',
-                  'الرسائل',
-                ),
+                _tr(widget.selectedLanguage, 'Messages', 'Messages', 'الرسائل'),
                 style: const TextStyle(
                   color: Colors.white,
                   fontSize: 22,
@@ -346,9 +336,7 @@ class _VolunteerMessagesScreenState extends State<VolunteerMessagesScreen> {
     if (isLoading) {
       return const Padding(
         padding: EdgeInsets.only(top: 100),
-        child: Center(
-          child: CircularProgressIndicator(color: _profileGreen),
-        ),
+        child: Center(child: CircularProgressIndicator(color: _profileGreen)),
       );
     }
 
@@ -440,128 +428,114 @@ class _VolunteerMessagesScreenState extends State<VolunteerMessagesScreen> {
     final unread = _unreadCount(conversation);
     final date = _formatDate(last['created_at']);
 
-    return Container(
+    return CustomCard(
       margin: const EdgeInsets.only(bottom: 13),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.035),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
+      padding: const EdgeInsets.all(15),
+      backgroundColor: Colors.white,
+      borderRadius: 20,
+      boxShadow: [
+        BoxShadow(
+          color: Colors.black.withValues(alpha: 0.035),
+          blurRadius: 12,
+          offset: const Offset(0, 4),
+        ),
+      ],
+      onTap: () => openConversation(conversation),
+      child: Row(
+        children: [
+          Container(
+            width: 54,
+            height: 54,
+            decoration: BoxDecoration(
+              color: _lightGreen,
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: Center(
+              child: Text(
+                _contactInitial(conversation),
+                style: const TextStyle(
+                  color: _darkGreen,
+                  fontSize: 22,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
           ),
-        ],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(20),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(20),
-          onTap: () => openConversation(conversation),
-          child: Padding(
-            padding: const EdgeInsets.all(15),
-            child: Row(
+          const SizedBox(width: 13),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  width: 54,
-                  height: 54,
-                  decoration: BoxDecoration(
-                    color: _lightGreen,
-                    borderRadius: BorderRadius.circular(18),
-                  ),
-                  child: Center(
-                    child: Text(
-                      _contactInitial(conversation),
-                      style: const TextStyle(
-                        color: _darkGreen,
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
+                Text(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: _darkGreen,
+                    fontSize: 15,
+                    fontWeight: FontWeight.bold,
                   ),
                 ),
-                const SizedBox(width: 13),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: _darkGreen,
-                          fontSize: 15,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 7),
-                      Text(
-                        message,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: unread > 0 ? _darkGreen : _greyText,
-                          fontSize: 12,
-                          fontWeight: unread > 0
-                              ? FontWeight.w600
-                              : FontWeight.normal,
-                        ),
-                      ),
-                    ],
+                const SizedBox(height: 7),
+                Text(
+                  message,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: unread > 0 ? _darkGreen : _greyText,
+                    fontSize: 12,
+                    fontWeight: unread > 0
+                        ? FontWeight.w600
+                        : FontWeight.normal,
                   ),
-                ),
-                const SizedBox(width: 8),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    if (date.isNotEmpty)
-                      Text(
-                        date,
-                        style: const TextStyle(
-                          color: _greyText,
-                          fontSize: 10,
-                        ),
-                      ),
-                    const SizedBox(height: 9),
-                    if (unread > 0)
-                      Container(
-                        constraints: const BoxConstraints(
-                          minWidth: 21,
-                          minHeight: 21,
-                        ),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 3,
-                        ),
-                        decoration: const BoxDecoration(
-                          color: _profileGreen,
-                          shape: BoxShape.circle,
-                        ),
-                        child: Center(
-                          child: Text(
-                            unread.toString(),
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 10,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                      )
-                    else
-                      const Icon(
-                        Icons.arrow_forward_ios_rounded,
-                        color: _greyText,
-                        size: 14,
-                      ),
-                  ],
                 ),
               ],
             ),
           ),
-        ),
+          const SizedBox(width: 8),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              if (date.isNotEmpty)
+                Text(
+                  date,
+                  style: const TextStyle(color: _greyText, fontSize: 10),
+                ),
+              const SizedBox(height: 9),
+              if (unread > 0)
+                Container(
+                  constraints: const BoxConstraints(
+                    minWidth: 21,
+                    minHeight: 21,
+                  ),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 3,
+                  ),
+                  decoration: const BoxDecoration(
+                    color: _profileGreen,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Center(
+                    child: Text(
+                      unread.toString(),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                )
+              else
+                const Icon(
+                  Icons.arrow_forward_ios_rounded,
+                  color: _greyText,
+                  size: 14,
+                ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -665,7 +639,7 @@ class _VolunteerChatScreenState extends State<VolunteerChatScreen> {
   bool isLoading = true;
   bool isSending = false;
   String? errorMessage;
-  dynamic currentUserId;
+  int? currentUserId;
 
   bool get isArabic => _isArabic(widget.selectedLanguage);
 
@@ -693,16 +667,16 @@ class _VolunteerChatScreenState extends State<VolunteerChatScreen> {
     try {
       final results = await Future.wait([
         ApiService.get('profile'),
-        ApiService.get(
-          'conversations/${widget.conversationId}/messages',
-        ),
+        ApiService.get('conversations/${widget.conversationId}/messages'),
       ]);
 
       final profile = _asMap(results[0]);
       final profileData = _asMap(profile['data']);
-      final user = profileData.isNotEmpty ? profileData : profile;
-
-      final userId = user['id'];
+      final nestedData = profileData.isNotEmpty ? profileData : profile;
+      final user = nestedData['user'] is Map
+          ? _asMap(nestedData['user'])
+          : nestedData;
+      final userId = UserModel.fromJson(user).id;
       final messageList = _extractList(results[1], 'messages');
 
       if (!mounted) return;
@@ -732,10 +706,7 @@ class _VolunteerChatScreenState extends State<VolunteerChatScreen> {
 
   Future<void> markAsRead() async {
     try {
-      await ApiService.put(
-        'conversations/${widget.conversationId}/read',
-        {},
-      );
+      await ApiService.put('conversations/${widget.conversationId}/read', {});
     } catch (_) {
       // Keep the conversation visible if marking as read fails.
     }
@@ -743,11 +714,13 @@ class _VolunteerChatScreenState extends State<VolunteerChatScreen> {
 
   bool _isMine(dynamic message) {
     final map = _asMap(message);
-    final senderId = map['sender_id'];
+    final senderId = int.tryParse(
+      (map['sender_id'] ?? _asMap(map['sender'])['id'] ?? '').toString(),
+    );
 
     if (currentUserId == null || senderId == null) return false;
 
-    return senderId.toString() == currentUserId.toString();
+    return senderId == currentUserId;
   }
 
   String _messageContent(dynamic message) {
@@ -776,10 +749,9 @@ class _VolunteerChatScreenState extends State<VolunteerChatScreen> {
     messageController.clear();
 
     try {
-      await ApiService.post(
-        'conversations/${widget.conversationId}/messages',
-        {'contenu': contenu},
-      );
+      await ApiService.post('conversations/${widget.conversationId}/messages', {
+        'contenu': contenu,
+      });
 
       await loadChat();
     } catch (e) {
@@ -894,11 +866,7 @@ class _VolunteerChatScreenState extends State<VolunteerChatScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(
-                Icons.wifi_off_rounded,
-                size: 48,
-                color: _greyText,
-              ),
+              const Icon(Icons.wifi_off_rounded, size: 48, color: _greyText),
               const SizedBox(height: 15),
               Text(
                 errorMessage!,
@@ -966,10 +934,7 @@ class _VolunteerChatScreenState extends State<VolunteerChatScreen> {
                   'Send your first message.',
                   'أرسل رسالتك الأولى.',
                 ),
-                style: const TextStyle(
-                  color: _greyText,
-                  fontSize: 12,
-                ),
+                style: const TextStyle(color: _greyText, fontSize: 12),
               ),
             ],
           ),
@@ -1085,10 +1050,7 @@ class _VolunteerChatScreenState extends State<VolunteerChatScreen> {
                       'Write a message...',
                       'اكتب رسالة...',
                     ),
-                    hintStyle: const TextStyle(
-                      color: _greyText,
-                      fontSize: 13,
-                    ),
+                    hintStyle: const TextStyle(color: _greyText, fontSize: 13),
                     border: InputBorder.none,
                     contentPadding: const EdgeInsets.symmetric(
                       horizontal: 18,

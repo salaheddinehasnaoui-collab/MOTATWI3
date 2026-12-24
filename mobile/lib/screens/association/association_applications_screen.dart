@@ -1,8 +1,10 @@
-
 import 'package:flutter/material.dart';
 
+import '../../models/application_model.dart';
+import '../../models/user_model.dart';
 import '../../services/api_service.dart';
 import '../../theme/app_colors.dart';
+import '../../widgets/association/association_application_card.dart';
 
 class AssociationApplicationsScreen extends StatefulWidget {
   final String selectedLanguage;
@@ -22,7 +24,7 @@ class _AssociationApplicationsScreenState
   bool isLoading = true;
   bool isProcessing = false;
 
-  List<Map<String, dynamic>> applications = [];
+  List<ApplicationModel> applications = [];
 
   String selectedFilter = 'all';
   String searchQuery = '';
@@ -52,19 +54,26 @@ class _AssociationApplicationsScreenState
     return {};
   }
 
-  List<Map<String, dynamic>> extractApplications(dynamic response) {
+  List<ApplicationModel> extractApplications(dynamic response) {
     final data = asMap(response);
     final value = data['applications'];
+    dynamic items;
 
     if (value is List) {
-      return value.map((e) => asMap(e)).toList();
+      items = value;
+    } else {
+      final pagination = asMap(value);
+      items = pagination['data'];
     }
 
-    final pagination = asMap(value);
-    final items = pagination['data'];
-
     if (items is List) {
-      return items.map((e) => asMap(e)).toList();
+      return items
+          .whereType<Map>()
+          .map(
+            (item) =>
+                ApplicationModel.fromJson(Map<String, dynamic>.from(item)),
+          )
+          .toList();
     }
 
     return [];
@@ -110,13 +119,8 @@ class _AssociationApplicationsScreenState
     setState(() => isLoading = false);
   }
 
-  String getStatus(Map<String, dynamic> application) {
-    return (application['statut'] ??
-            application['status'] ??
-            'pending')
-        .toString()
-        .toLowerCase();
-  }
+  String getStatus(ApplicationModel application) =>
+      application.statut.toLowerCase().trim();
 
   String statusLabel(String status) {
     switch (status) {
@@ -147,34 +151,26 @@ class _AssociationApplicationsScreenState
     }
   }
 
-  String volunteerName(Map<String, dynamic> application) {
-    final volunteer = asMap(application['volunteer']);
+  String volunteerName(ApplicationModel application) {
+    final volunteer = application.volunteer ?? {};
     final user = asMap(volunteer['user']);
 
     final source = user.isNotEmpty ? user : volunteer;
-
-    final firstName = source['prenom']?.toString() ?? '';
-    final lastName = source['nom']?.toString() ?? '';
-
-    final fullName = '$firstName $lastName'.trim();
+    final fullName = UserModel.fromJson(source).fullName;
 
     if (fullName.isNotEmpty) return fullName;
 
-    return source['name']?.toString() ??
-        source['nom_complet']?.toString() ??
+    return source['nom_complet']?.toString() ??
         tr('Volontaire', 'Volunteer', 'متطوع');
   }
 
-  String activityTitle(Map<String, dynamic> application) {
-    final activity = asMap(application['activity']);
-
-    return activity['titre']?.toString() ??
-        activity['title']?.toString() ??
+  String activityTitle(ApplicationModel application) {
+    return application.activity?.titre ??
         tr('Activité inconnue', 'Unknown activity', 'نشاط غير معروف');
   }
 
-  String volunteerEmail(Map<String, dynamic> application) {
-    final volunteer = asMap(application['volunteer']);
+  String volunteerEmail(ApplicationModel application) {
+    final volunteer = application.volunteer ?? {};
     final user = asMap(volunteer['user']);
 
     return user['email']?.toString() ??
@@ -182,8 +178,8 @@ class _AssociationApplicationsScreenState
         tr('Non renseigné', 'Not provided', 'غير متوفر');
   }
 
-  String volunteerPhone(Map<String, dynamic> application) {
-    final volunteer = asMap(application['volunteer']);
+  String volunteerPhone(ApplicationModel application) {
+    final volunteer = application.volunteer ?? {};
     final user = asMap(volunteer['user']);
 
     return user['telephone']?.toString() ??
@@ -207,19 +203,17 @@ class _AssociationApplicationsScreenState
     return '$day/$month/${date.year}';
   }
 
-  List<Map<String, dynamic>> get filteredApplications {
+  List<ApplicationModel> get filteredApplications {
     return applications.where((application) {
       final status = getStatus(application);
 
-      final matchesFilter =
-          selectedFilter == 'all' || status == selectedFilter;
+      final matchesFilter = selectedFilter == 'all' || status == selectedFilter;
 
       final name = volunteerName(application).toLowerCase();
       final activity = activityTitle(application).toLowerCase();
       final query = searchQuery.toLowerCase();
 
-      final matchesSearch =
-          name.contains(query) || activity.contains(query);
+      final matchesSearch = name.contains(query) || activity.contains(query);
 
       return matchesFilter && matchesSearch;
     }).toList();
@@ -232,12 +226,12 @@ class _AssociationApplicationsScreenState
   }
 
   Future<void> updateApplicationStatus(
-    Map<String, dynamic> application,
+    ApplicationModel application,
     String action,
   ) async {
     if (isProcessing) return;
 
-    final id = application['id'];
+    final id = application.id;
 
     if (id == null) {
       showMessage(
@@ -294,8 +288,7 @@ class _AssociationApplicationsScreenState
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
-                backgroundColor:
-                    isAccept ? AppColors.primary : AppColors.error,
+                backgroundColor: isAccept ? AppColors.primary : AppColors.error,
                 foregroundColor: Colors.white,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
@@ -346,11 +339,7 @@ class _AssociationApplicationsScreenState
       } else {
         showMessage(
           response['message']?.toString() ??
-              tr(
-                'Une erreur est survenue.',
-                'An error occurred.',
-                'حدث خطأ.',
-              ),
+              tr('Une erreur est survenue.', 'An error occurred.', 'حدث خطأ.'),
           isError: true,
         );
       }
@@ -370,17 +359,14 @@ class _AssociationApplicationsScreenState
     }
   }
 
-  Future<void> showApplicationDetails(
-    Map<String, dynamic> application,
-  ) async {
-    final id = application['id'];
+  Future<void> showApplicationDetails(ApplicationModel application) async {
+    final id = application.id;
 
-    Map<String, dynamic> details = application;
+    var details = application;
 
     if (id != null) {
       try {
-        final response =
-            await ApiService.get('association/applications/$id');
+        final response = await ApiService.get('association/applications/$id');
 
         if (!mounted) return;
 
@@ -389,7 +375,7 @@ class _AssociationApplicationsScreenState
           final result = asMap(data['application']);
 
           if (result.isNotEmpty) {
-            details = result;
+            details = ApplicationModel.fromJson(result);
           }
         }
       } catch (e) {
@@ -407,17 +393,13 @@ class _AssociationApplicationsScreenState
       builder: (dialogContext) {
         return Theme(
           data: Theme.of(context).copyWith(
-            textTheme: Theme.of(context).textTheme.apply(
-                  fontFamily: isArabic ? 'Cairo' : 'Inter',
-                ),
-            primaryTextTheme:
-                Theme.of(context).primaryTextTheme.apply(
-                      fontFamily: isArabic ? 'Cairo' : 'Inter',
-                    ),
+            textTheme: Theme.of(context).textTheme
+                .apply(fontFamily: isArabic ? 'Cairo' : 'Inter'),
+            primaryTextTheme: Theme.of(context).primaryTextTheme
+                .apply(fontFamily: isArabic ? 'Cairo' : 'Inter'),
           ),
           child: Directionality(
-            textDirection:
-                isArabic ? TextDirection.rtl : TextDirection.ltr,
+            textDirection: isArabic ? TextDirection.rtl : TextDirection.ltr,
             child: AlertDialog(
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(20),
@@ -439,8 +421,9 @@ class _AssociationApplicationsScreenState
                       Center(
                         child: CircleAvatar(
                           radius: 32,
-                          backgroundColor:
-                              AppColors.primary.withValues(alpha: 0.12),
+                          backgroundColor: AppColors.primary.withValues(
+                            alpha: 0.12,
+                          ),
                           child: const Icon(
                             Icons.person,
                             size: 34,
@@ -464,8 +447,8 @@ class _AssociationApplicationsScreenState
                       Center(
                         child: Chip(
                           label: Text(statusLabel(status)),
-                          backgroundColor:
-                              statusColor(status).withValues(alpha: 0.12),
+                          backgroundColor: statusColor(status)
+                              .withValues(alpha: 0.12),
                           labelStyle: TextStyle(
                             color: statusColor(status),
                             fontWeight: FontWeight.w600,
@@ -496,17 +479,14 @@ class _AssociationApplicationsScreenState
                           'Application date',
                           'تاريخ الترشيح',
                         ),
-                        formatDate(
-                          details['created_at'] ??
-                              details['date_candidature'],
-                        ),
+                        formatDate(details.createdAt),
                       ),
-                      if (details['message'] != null &&
-                          details['message'].toString().isNotEmpty)
+                      if (details.message != null &&
+                          details.message!.isNotEmpty)
                         detailRow(
                           Icons.message_outlined,
                           tr('Message', 'Message', 'الرسالة'),
-                          details['message'].toString(),
+                          details.message!,
                         ),
                     ],
                   ),
@@ -558,11 +538,7 @@ class _AssociationApplicationsScreenState
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(
-            icon,
-            size: 19,
-            color: AppColors.primary,
-          ),
+          Icon(icon, size: 19, color: AppColors.primary),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -600,15 +576,11 @@ class _AssociationApplicationsScreenState
       selectedColor: AppColors.primary.withValues(alpha: 0.14),
       backgroundColor: Colors.white,
       labelStyle: TextStyle(
-        color: selected
-            ? AppColors.primary
-            : AppColors.secondaryText,
+        color: selected ? AppColors.primary : AppColors.secondaryText,
         fontWeight: selected ? FontWeight.bold : FontWeight.normal,
       ),
       side: BorderSide(
-        color: selected
-            ? AppColors.primary
-            : Colors.grey.shade300,
+        color: selected ? AppColors.primary : Colors.grey.shade300,
       ),
       onSelected: (_) {
         setState(() => selectedFilter = value);
@@ -616,170 +588,26 @@ class _AssociationApplicationsScreenState
     );
   }
 
-  Widget buildApplicationCard(
-    Map<String, dynamic> application,
-  ) {
+  Widget buildApplicationCard(ApplicationModel application) {
     final status = getStatus(application);
     final isPending = status == 'pending';
 
-    return Card(
-      surfaceTintColor: Colors.white,
-      clipBehavior: Clip.antiAlias,
-      color: Colors.white,
-      elevation: 1,
-      margin: const EdgeInsets.only(bottom: 12),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
-        side: BorderSide(
-          color: Colors.grey.withAlpha(25),
-        ),
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(18),
-        onTap: () => showApplicationDetails(application),
-        child: Padding(
-          padding: const EdgeInsets.all(15),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  CircleAvatar(
-                    backgroundColor:
-                        AppColors.primary.withValues(alpha: 0.12),
-                    child: const Icon(
-                      Icons.person_outline,
-                      color: AppColors.primary,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          volunteerName(application),
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 15,
-                            color: AppColors.darkGreen,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          activityTitle(application),
-                          style: const TextStyle(
-                            color: AppColors.secondaryText,
-                            fontSize: 13,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const Icon(
-                    Icons.chevron_right,
-                    color: AppColors.secondaryText,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  const Icon(
-                    Icons.calendar_today_outlined,
-                    size: 15,
-                    color: AppColors.secondaryText,
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      formatDate(
-                        application['created_at'] ??
-                            application['date_candidature'],
-                      ),
-                      style: const TextStyle(
-                        color: AppColors.secondaryText,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color:
-                          statusColor(status).withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text(
-                      statusLabel(status),
-                      style: TextStyle(
-                        color: statusColor(status),
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              if (isPending) ...[
-                const Divider(height: 24),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: isProcessing
-                            ? null
-                            : () => updateApplicationStatus(
-                                  application,
-                                  'reject',
-                                ),
-                        icon: const Icon(Icons.close, size: 18),
-                        label: Text(
-                          tr('Refuser', 'Reject', 'رفض'),
-                        ),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: AppColors.error,
-                          side: const BorderSide(
-                            color: AppColors.error,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: ElevatedButton.icon(
-                        onPressed: isProcessing
-                            ? null
-                            : () => updateApplicationStatus(
-                                  application,
-                                  'accept',
-                                ),
-                        icon: const Icon(Icons.check, size: 18),
-                        label: Text(
-                          tr('Accepter', 'Accept', 'قبول'),
-                        ),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.primary,
-                          foregroundColor: Colors.white,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
+    return AssociationApplicationCard(
+      volunteerName: volunteerName(application),
+      activityTitle: activityTitle(application),
+      status: status,
+      statusLabel: statusLabel(status),
+      volunteerEmail: volunteerEmail(application),
+      applicationDate: formatDate(application.createdAt),
+      acceptLabel: tr('Accepter', 'Accept', 'قبول'),
+      rejectLabel: tr('Refuser', 'Reject', 'رفض'),
+      onAccept: isPending && !isProcessing
+          ? () => updateApplicationStatus(application, 'accept')
+          : null,
+      onReject: isPending && !isProcessing
+          ? () => updateApplicationStatus(application, 'reject')
+          : null,
+      onTap: () => showApplicationDetails(application),
     );
   }
 
@@ -789,33 +617,20 @@ class _AssociationApplicationsScreenState
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message),
-        backgroundColor:
-            isError ? AppColors.error : AppColors.primary,
+        backgroundColor: isError ? AppColors.error : AppColors.primary,
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
     );
   }
 
-  Widget statCard(
-    String label,
-    String value,
-    IconData icon,
-    Color color,
-  ) {
+  Widget statCard(String label, String value, IconData icon, Color color) {
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 10,
-        vertical: 14,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: Colors.grey.withAlpha(25),
-        ),
+        border: Border.all(color: Colors.grey.withAlpha(25)),
         boxShadow: AppColors.softShadow,
       ),
       child: Column(
@@ -852,10 +667,7 @@ class _AssociationApplicationsScreenState
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [
-            Color(0xFF18563D),
-            Color(0xFF237A57),
-          ],
+          colors: [Color(0xFF18563D), Color(0xFF237A57)],
         ),
         borderRadius: BorderRadius.only(
           bottomLeft: Radius.circular(26),
@@ -869,11 +681,7 @@ class _AssociationApplicationsScreenState
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  tr(
-                    'Candidatures',
-                    'Applications',
-                    'الترشيحات',
-                  ),
+                  tr('Candidatures', 'Applications', 'الترشيحات'),
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 23,
@@ -984,12 +792,7 @@ class _AssociationApplicationsScreenState
                       color: AppColors.primary,
                       child: ListView(
                         physics: const AlwaysScrollableScrollPhysics(),
-                        padding: const EdgeInsets.fromLTRB(
-                          16,
-                          20,
-                          16,
-                          25,
-                        ),
+                        padding: const EdgeInsets.fromLTRB(16, 20, 16, 25),
                         children: [
                           Row(
                             children: [
@@ -1004,11 +807,7 @@ class _AssociationApplicationsScreenState
                               const SizedBox(width: 10),
                               Expanded(
                                 child: statCard(
-                                  tr(
-                                    'En attente',
-                                    'Pending',
-                                    'قيد الانتظار',
-                                  ),
+                                  tr('En attente', 'Pending', 'قيد الانتظار'),
                                   countStatus('pending').toString(),
                                   Icons.hourglass_empty,
                                   AppColors.accent,
@@ -1017,11 +816,7 @@ class _AssociationApplicationsScreenState
                               const SizedBox(width: 10),
                               Expanded(
                                 child: statCard(
-                                  tr(
-                                    'Acceptées',
-                                    'Accepted',
-                                    'مقبولة',
-                                  ),
+                                  tr('Acceptées', 'Accepted', 'مقبولة'),
                                   countStatus('accepted').toString(),
                                   Icons.check_circle_outline,
                                   AppColors.primary,
@@ -1031,11 +826,7 @@ class _AssociationApplicationsScreenState
                           ),
                           const SizedBox(height: 22),
                           Text(
-                            tr(
-                              'Rechercher',
-                              'Search',
-                              'البحث',
-                            ),
+                            tr('Rechercher', 'Search', 'البحث'),
                             style: const TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.bold,
@@ -1059,8 +850,9 @@ class _AssociationApplicationsScreenState
                               ),
                               filled: true,
                               fillColor: Colors.white,
-                              contentPadding:
-                                  const EdgeInsets.symmetric(vertical: 15),
+                              contentPadding: const EdgeInsets.symmetric(
+                                vertical: 15,
+                              ),
                               border: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(14),
                                 borderSide: BorderSide.none,
@@ -1105,31 +897,19 @@ class _AssociationApplicationsScreenState
                                 const SizedBox(width: 8),
                                 buildFilter(
                                   'pending',
-                                  tr(
-                                    'En attente',
-                                    'Pending',
-                                    'قيد الانتظار',
-                                  ),
+                                  tr('En attente', 'Pending', 'قيد الانتظار'),
                                   countStatus('pending'),
                                 ),
                                 const SizedBox(width: 8),
                                 buildFilter(
                                   'accepted',
-                                  tr(
-                                    'Acceptées',
-                                    'Accepted',
-                                    'مقبولة',
-                                  ),
+                                  tr('Acceptées', 'Accepted', 'مقبولة'),
                                   countStatus('accepted'),
                                 ),
                                 const SizedBox(width: 8),
                                 buildFilter(
                                   'rejected',
-                                  tr(
-                                    'Refusées',
-                                    'Rejected',
-                                    'مرفوضة',
-                                  ),
+                                  tr('Refusées', 'Rejected', 'مرفوضة'),
                                   countStatus('rejected'),
                                 ),
                               ],

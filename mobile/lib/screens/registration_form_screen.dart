@@ -1,8 +1,9 @@
-
 import 'package:flutter/material.dart';
 
+import '../models/city_model.dart';
 import '../theme/app_colors.dart';
 import '../services/api_service.dart';
+import '../widgets/common/custom_card.dart';
 
 class RegistrationFormScreen extends StatefulWidget {
   final String selectedLanguage;
@@ -15,8 +16,7 @@ class RegistrationFormScreen extends StatefulWidget {
   });
 
   @override
-  State<RegistrationFormScreen> createState() =>
-      _RegistrationFormScreenState();
+  State<RegistrationFormScreen> createState() => _RegistrationFormScreenState();
 }
 
 class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
@@ -37,7 +37,7 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
   final passwordController = TextEditingController();
   final confirmPasswordController = TextEditingController();
 
-  List<Map<String, dynamic>> cities = [];
+  List<CityModel> cities = [];
   int? selectedCityId;
 
   bool isLoadingCities = false;
@@ -114,7 +114,9 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
         if (cityList is List) {
           final loadedCities = cityList
               .whereType<Map>()
-              .map((city) => Map<String, dynamic>.from(city))
+              .map(
+                (city) => CityModel.fromJson(Map<String, dynamic>.from(city)),
+              )
               .toList();
 
           setState(() {
@@ -128,11 +130,7 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
                 'لا توجد مدن متاحة.',
               );
             } else if (selectedCityId != null &&
-                !cities.any(
-                  (city) =>
-                      int.tryParse(city['id'].toString()) ==
-                      selectedCityId,
-                )) {
+                !cities.any((city) => city.id == selectedCityId)) {
               selectedCityId = null;
             }
           });
@@ -149,7 +147,8 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
       } else {
         setState(() {
           isLoadingCities = false;
-          citiesError = result['message']?.toString() ??
+          citiesError =
+              result['message']?.toString() ??
               translate(
                 'Impossible de charger les villes.',
                 'Could not load cities.',
@@ -171,20 +170,8 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
     }
   }
 
-  String getCityName(Map<String, dynamic> city) {
-    if (isArabic) {
-      return city['nom_ar']?.toString().isNotEmpty == true
-          ? city['nom_ar'].toString()
-          : city['nom_fr']?.toString() ?? '';
-    }
-
-    if (widget.selectedLanguage == 'English') {
-      return city['nom_en']?.toString().isNotEmpty == true
-          ? city['nom_en'].toString()
-          : city['nom_fr']?.toString() ?? '';
-    }
-
-    return city['nom_fr']?.toString() ?? '';
+  String getCityName(CityModel city) {
+    return city.localizedName(widget.selectedLanguage);
   }
 
   InputDecoration inputDecoration(
@@ -194,22 +181,12 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
   }) {
     return InputDecoration(
       hintText: label,
-      hintStyle: const TextStyle(
-        color: Color(0xFF89918E),
-        fontSize: 13,
-      ),
-      prefixIcon: Icon(
-        icon,
-        color: const Color(0xFF657486),
-        size: 20,
-      ),
+      hintStyle: const TextStyle(color: Color(0xFF89918E), fontSize: 13),
+      prefixIcon: Icon(icon, color: const Color(0xFF657486), size: 20),
       suffixIcon: suffixIcon,
       filled: true,
       fillColor: const Color(0xFFF7F9F8),
-      contentPadding: const EdgeInsets.symmetric(
-        horizontal: 18,
-        vertical: 16,
-      ),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(28),
         borderSide: BorderSide.none,
@@ -268,7 +245,8 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
                 )
               : null,
         ),
-        validator: validator ??
+        validator:
+            validator ??
             (value) {
               if (value == null || value.trim().isEmpty) {
                 return translate(
@@ -282,6 +260,7 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
       ),
     );
   }
+
   Widget buildCityDropdown() {
     return Padding(
       padding: const EdgeInsets.only(bottom: 15),
@@ -300,17 +279,15 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
           ),
           style: const TextStyle(fontSize: 13),
         ),
-        items: cities.map((city) {
-          final id = int.tryParse(city['id'].toString());
-
-          return DropdownMenuItem<int>(
-            value: id,
-            child: Text(
-              getCityName(city),
-              overflow: TextOverflow.ellipsis,
-            ),
-          );
-        }).where((item) => item.value != null).toList(),
+        items: cities
+            .map((city) {
+              return DropdownMenuItem<int>(
+                value: city.id,
+                child: Text(getCityName(city), overflow: TextOverflow.ellipsis),
+              );
+            })
+            .where((item) => item.value != null)
+            .toList(),
         onChanged: (value) {
           setState(() {
             selectedCityId = value;
@@ -357,9 +334,7 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
         content: Text(message),
         backgroundColor: success ? green : AppColors.error,
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
     );
   }
@@ -382,19 +357,16 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
     setState(() => isLoading = true);
 
     try {
-      final result = await ApiService.post(
-        'register',
-        {
-          'nom': nameController.text.trim(),
-          'prenom': prenomController.text.trim(),
-          'email': emailController.text.trim(),
-          'telephone': phoneController.text.trim(),
-          'city_id': selectedCityId,
-          'password': passwordController.text,
-          'password_confirmation': confirmPasswordController.text,
-          'langue': apiLanguage,
-        },
-      );
+      final result = await ApiService.post('register', {
+        'nom': nameController.text.trim(),
+        'prenom': prenomController.text.trim(),
+        'email': emailController.text.trim(),
+        'telephone': phoneController.text.trim(),
+        'city_id': selectedCityId,
+        'password': passwordController.text,
+        'password_confirmation': confirmPasswordController.text,
+        'langue': apiLanguage,
+      });
 
       if (!mounted) return;
 
@@ -443,22 +415,17 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
     setState(() => isLoading = true);
 
     try {
-      final result = await ApiService.post(
-        'association/register',
-        {
-          'nom': nameController.text.trim(),
-          'prenom_responsable':
-              representativeFirstNameController.text.trim(),
-          'nom_responsable':
-              representativeLastNameController.text.trim(),
-          'email': emailController.text.trim(),
-          'telephone': phoneController.text.trim(),
-          'adresse': addressController.text.trim(),
-          'city_id': selectedCityId,
-          'password': passwordController.text,
-          'password_confirmation': confirmPasswordController.text,
-        },
-      );
+      final result = await ApiService.post('association/register', {
+        'nom': nameController.text.trim(),
+        'prenom_responsable': representativeFirstNameController.text.trim(),
+        'nom_responsable': representativeLastNameController.text.trim(),
+        'email': emailController.text.trim(),
+        'telephone': phoneController.text.trim(),
+        'adresse': addressController.text.trim(),
+        'city_id': selectedCityId,
+        'password': passwordController.text,
+        'password_confirmation': confirmPasswordController.text,
+      });
 
       if (!mounted) return;
 
@@ -522,22 +489,19 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
     required Widget child,
     IconData icon = Icons.person_outline_rounded,
   }) {
-    return Container(
-      width: double.infinity,
+    return CustomCard(
       margin: const EdgeInsets.only(bottom: 17),
       padding: const EdgeInsets.all(17),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(21),
-        border: Border.all(color: const Color(0xFFEDF0EE)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.035),
-            blurRadius: 14,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+      backgroundColor: Colors.white,
+      borderRadius: 21,
+      showBorder: true,
+      boxShadow: [
+        BoxShadow(
+          color: Colors.black.withValues(alpha: 0.035),
+          blurRadius: 14,
+          offset: const Offset(0, 4),
+        ),
+      ],
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -576,9 +540,7 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
     if (isLoadingCities) {
       return const Padding(
         padding: EdgeInsets.symmetric(vertical: 20),
-        child: Center(
-          child: CircularProgressIndicator(color: green),
-        ),
+        child: Center(child: CircularProgressIndicator(color: green)),
       );
     }
 
@@ -595,17 +557,12 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
           children: [
             Text(
               citiesError!,
-              style: const TextStyle(
-                color: AppColors.error,
-                fontSize: 13,
-              ),
+              style: const TextStyle(color: AppColors.error, fontSize: 13),
             ),
             TextButton.icon(
               onPressed: loadCities,
               icon: const Icon(Icons.refresh_rounded),
-              label: Text(
-                translate('Réessayer', 'Retry', 'إعادة المحاولة'),
-              ),
+              label: Text(translate('Réessayer', 'Retry', 'إعادة المحاولة')),
             ),
           ],
         ),
@@ -616,10 +573,8 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
   }
 
   Widget buildSubmitButton() {
-    final disabled = isLoading ||
-        isLoadingCities ||
-        citiesError != null ||
-        cities.isEmpty;
+    final disabled =
+        isLoading || isLoadingCities || citiesError != null || cities.isEmpty;
 
     return SizedBox(
       width: double.infinity,
@@ -685,16 +640,14 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
         ? translate('Association', 'Association', 'جمعية')
         : translate('Bénévole', 'Volunteer', 'متطوع');
 
-    final textTheme = Theme.of(context).textTheme.apply(
-          fontFamily: currentFont,
-        );
+    final textTheme = Theme.of(context).textTheme
+        .apply(fontFamily: currentFont);
 
     return Theme(
       data: Theme.of(context).copyWith(
         textTheme: textTheme,
-        primaryTextTheme: Theme.of(context).primaryTextTheme.apply(
-              fontFamily: currentFont,
-            ),
+        primaryTextTheme: Theme.of(context).primaryTextTheme
+            .apply(fontFamily: currentFont),
       ),
       child: Directionality(
         textDirection: isArabic ? TextDirection.rtl : TextDirection.ltr,
@@ -714,11 +667,7 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
               ),
             ),
             title: Text(
-              translate(
-                'Inscription',
-                'Registration',
-                'إنشاء حساب',
-              ),
+              translate('Inscription', 'Registration', 'إنشاء حساب'),
               style: const TextStyle(
                 color: darkGreen,
                 fontSize: 16,
@@ -914,9 +863,8 @@ class _RegistrationFormScreenState extends State<RegistrationFormScreen> {
                                         );
                                       }
 
-                                      if (!RegExp(
-                                        r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
-                                      ).hasMatch(value.trim())) {
+                                      if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
+                                          .hasMatch(value.trim())) {
                                         return translate(
                                           'Adresse e-mail invalide.',
                                           'Invalid email address.',

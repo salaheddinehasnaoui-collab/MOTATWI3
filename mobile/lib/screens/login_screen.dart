@@ -1,6 +1,6 @@
-
 import 'package:flutter/material.dart';
 
+import '../models/user_model.dart';
 import '../theme/app_colors.dart';
 import '../services/api_service.dart';
 import 'role_selection_screen.dart';
@@ -11,10 +11,7 @@ import 'admin/admin_dashboard_screen.dart';
 class LoginScreen extends StatefulWidget {
   final String selectedLanguage;
 
-  const LoginScreen({
-    super.key,
-    required this.selectedLanguage,
-  });
+  const LoginScreen({super.key, required this.selectedLanguage});
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -30,7 +27,6 @@ class _LoginScreenState extends State<LoginScreen> {
 
   static const Color green = Color(0xFF087B50);
   static const Color darkGreen = Color(0xFF07563C);
-  static const Color paleGreen = Color(0xFFEAF5EF);
 
   bool get isArabic => widget.selectedLanguage == 'العربية';
   String get currentFont => isArabic ? 'Cairo' : 'Inter';
@@ -69,13 +65,10 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() => isLoading = true);
 
     try {
-      final result = await ApiService.post(
-        'login',
-        {
-          'email': emailController.text.trim(),
-          'password': passwordController.text,
-        },
-      );
+      final result = await ApiService.post('login', {
+        'email': emailController.text.trim(),
+        'password': passwordController.text,
+      });
 
       if (!mounted) return;
 
@@ -106,8 +99,8 @@ class _LoginScreenState extends State<LoginScreen> {
         return;
       }
 
-      final user = Map<String, dynamic>.from(data['user']);
-      final role = user['role']?.toString().toLowerCase().trim();
+      final user = UserModel.fromJson(Map<String, dynamic>.from(data['user']));
+      final role = user.role.toLowerCase().trim();
 
       showMessage(
         translate(
@@ -185,18 +178,12 @@ class _LoginScreenState extends State<LoginScreen> {
   }) {
     return InputDecoration(
       hintText: hint,
-      hintStyle: const TextStyle(
-        color: Color(0xFF7C8490),
-        fontSize: 13,
-      ),
+      hintStyle: const TextStyle(color: Color(0xFF7C8490), fontSize: 13),
       prefixIcon: Icon(icon, color: const Color(0xFF657486), size: 20),
       suffixIcon: suffix,
       filled: true,
       fillColor: const Color(0xFFF7F8F8),
-      contentPadding: const EdgeInsets.symmetric(
-        horizontal: 18,
-        vertical: 16,
-      ),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(30),
         borderSide: BorderSide.none,
@@ -224,9 +211,8 @@ class _LoginScreenState extends State<LoginScreen> {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => RoleSelectionScreen(
-          selectedLanguage: widget.selectedLanguage,
-        ),
+        builder: (_) =>
+            RoleSelectionScreen(selectedLanguage: widget.selectedLanguage),
       ),
     );
   }
@@ -243,9 +229,8 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme.apply(
-          fontFamily: currentFont,
-        );
+    final textTheme = Theme.of(context).textTheme
+        .apply(fontFamily: currentFont);
 
     return Theme(
       data: Theme.of(context).copyWith(textTheme: textTheme),
@@ -361,9 +346,8 @@ class _LoginScreenState extends State<LoginScreen> {
                                   );
                                 }
 
-                                if (!RegExp(
-                                  r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
-                                ).hasMatch(value.trim())) {
+                                if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
+                                    .hasMatch(value.trim())) {
                                   return translate(
                                     'Adresse e-mail invalide.',
                                     'Invalid email address.',

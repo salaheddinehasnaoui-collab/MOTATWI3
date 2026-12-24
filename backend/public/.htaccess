@@ -3,6 +3,18 @@
         Options -MultiViews -Indexes
     </IfModule>
 
+    <IfModule mod_setenvif.c>
+        SetEnvIfExpr "%{REQUEST_URI} =~ m#^/storage/# && req('Origin') =~ m#^http://localhost(?::[0-9]+)?$#" CORS_STORAGE_ORIGIN
+    </IfModule>
+
+    <IfModule mod_headers.c>
+        Header always set Access-Control-Allow-Origin "%{Origin}i" env=CORS_STORAGE_ORIGIN
+        Header always set Access-Control-Allow-Methods "GET, HEAD, OPTIONS" env=CORS_STORAGE_ORIGIN
+        Header always set Access-Control-Allow-Headers "Accept, Authorization, Content-Type, Origin, X-Requested-With, X-CSRF-TOKEN, X-XSRF-TOKEN" env=CORS_STORAGE_ORIGIN
+        Header always set Access-Control-Max-Age "600" env=CORS_STORAGE_ORIGIN
+        Header always merge Vary "Origin" env=CORS_STORAGE_ORIGIN
+    </IfModule>
+
     RewriteEngine On
 
     # Handle Authorization Header

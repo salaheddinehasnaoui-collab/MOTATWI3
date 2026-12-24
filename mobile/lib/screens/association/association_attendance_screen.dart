@@ -1,9 +1,9 @@
-
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../../services/api_service.dart';
 import '../../theme/app_colors.dart';
+import '../../widgets/common/custom_card.dart';
 
 class AssociationAttendanceScreen extends StatefulWidget {
   final String selectedLanguage;
@@ -20,8 +20,7 @@ class AssociationAttendanceScreen extends StatefulWidget {
 
 class _AssociationAttendanceScreenState
     extends State<AssociationAttendanceScreen> {
-  final MobileScannerController scannerController =
-      MobileScannerController(
+  final MobileScannerController scannerController = MobileScannerController(
     detectionSpeed: DetectionSpeed.noDuplicates,
     formats: const [BarcodeFormat.qrCode],
   );
@@ -95,10 +94,9 @@ class _AssociationAttendanceScreenState
     try {
       await scannerController.stop();
 
-      final response = await ApiService.post(
-        'association/attendances/scan',
-        {'qr_token': token},
-      );
+      final response = await ApiService.post('association/attendances/scan', {
+        'qr_token': token,
+      });
 
       if (!mounted) return;
 
@@ -347,7 +345,8 @@ class _AssociationAttendanceScreenState
   }
 
   String get attendanceStatus {
-    final status = currentAttendance?['statut']?.toString() ??
+    final status =
+        currentAttendance?['statut']?.toString() ??
         currentAttendance?['status']?.toString() ??
         '';
 
@@ -368,21 +367,24 @@ class _AssociationAttendanceScreenState
   }
 
   bool get isValidated {
-    final status = currentAttendance?['statut']?.toString() ??
+    final status =
+        currentAttendance?['statut']?.toString() ??
         currentAttendance?['status']?.toString() ??
         '';
     return status.toLowerCase() == 'validated';
   }
 
   bool get canRegisterDeparture {
-    final status = currentAttendance?['statut']?.toString() ??
+    final status =
+        currentAttendance?['statut']?.toString() ??
         currentAttendance?['status']?.toString() ??
         '';
     return status.toLowerCase() == 'present';
   }
 
   bool get canValidateHours {
-    final status = currentAttendance?['statut']?.toString() ??
+    final status =
+        currentAttendance?['statut']?.toString() ??
         currentAttendance?['status']?.toString() ??
         '';
     return status.toLowerCase() == 'pending_validation';
@@ -394,12 +396,9 @@ class _AssociationAttendanceScreenState
 
     return Theme(
       data: Theme.of(context).copyWith(
-        textTheme: Theme.of(context).textTheme.apply(
-              fontFamily: fontFamily,
-            ),
-        primaryTextTheme: Theme.of(context).primaryTextTheme.apply(
-              fontFamily: fontFamily,
-            ),
+        textTheme: Theme.of(context).textTheme.apply(fontFamily: fontFamily),
+        primaryTextTheme: Theme.of(context).primaryTextTheme
+            .apply(fontFamily: fontFamily),
       ),
       child: Directionality(
         textDirection: isArabic ? TextDirection.rtl : TextDirection.ltr,
@@ -449,10 +448,7 @@ class _AssociationAttendanceScreenState
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [
-            Color(0xFF237A57),
-            Color(0xFF18563D),
-          ],
+          colors: [Color(0xFF237A57), Color(0xFF18563D)],
         ),
         borderRadius: BorderRadius.only(
           bottomLeft: Radius.circular(25),
@@ -510,10 +506,7 @@ class _AssociationAttendanceScreenState
             IconButton(
               onPressed: isProcessing ? null : resetScanner,
               tooltip: tr('Nouveau scan', 'New scan', 'مسح جديد'),
-              icon: const Icon(
-                Icons.qr_code_scanner,
-                color: Colors.white,
-              ),
+              icon: const Icon(Icons.qr_code_scanner, color: Colors.white),
             ),
         ],
       ),
@@ -626,10 +619,7 @@ class _AssociationAttendanceScreenState
                     width: 210,
                     height: 210,
                     decoration: BoxDecoration(
-                      border: Border.all(
-                        color: Colors.white,
-                        width: 3,
-                      ),
+                      border: Border.all(color: Colors.white, width: 3),
                       borderRadius: BorderRadius.circular(18),
                     ),
                   ),
@@ -666,9 +656,7 @@ class _AssociationAttendanceScreenState
                   Container(
                     color: Colors.black54,
                     child: const Center(
-                      child: CircularProgressIndicator(
-                        color: Colors.white,
-                      ),
+                      child: CircularProgressIndicator(color: Colors.white),
                     ),
                   ),
               ],
@@ -762,8 +750,7 @@ class _AssociationAttendanceScreenState
         : activity;
 
     final volunteerName = attendance['volunteer'] is Map
-        ? (attendance['volunteer']['nom'] ??
-            attendance['volunteer']['name'])
+        ? (attendance['volunteer']['nom'] ?? attendance['volunteer']['name'])
         : null;
 
     final validatedHours = attendance['heures_validees']?.toString();
@@ -953,11 +940,7 @@ class _AssociationAttendanceScreenState
             ),
             child: Row(
               children: [
-                const Icon(
-                  Icons.verified,
-                  color: AppColors.primary,
-                  size: 25,
-                ),
+                const Icon(Icons.verified, color: AppColors.primary, size: 25),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
@@ -1005,14 +988,11 @@ class _AssociationAttendanceScreenState
     final color = isValidated
         ? AppColors.primary
         : canValidateHours
-            ? AppColors.accent
-            : AppColors.primary;
+        ? AppColors.accent
+        : AppColors.primary;
 
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 13,
-        vertical: 7,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.10),
         borderRadius: BorderRadius.circular(30),
@@ -1029,20 +1009,17 @@ class _AssociationAttendanceScreenState
   }
 
   Widget _buildCard({required Widget child}) {
-    return Container(
+    return CustomCard(
       padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFE5EEE7)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.035),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+      borderRadius: 18,
+      showBorder: true,
+      boxShadow: [
+        BoxShadow(
+          color: Colors.black.withValues(alpha: 0.035),
+          blurRadius: 12,
+          offset: const Offset(0, 4),
+        ),
+      ],
       child: child,
     );
   }
@@ -1077,10 +1054,7 @@ class _AssociationAttendanceScreenState
       suffixText: suffix,
       filled: true,
       fillColor: const Color(0xFFF8FAF8),
-      contentPadding: const EdgeInsets.symmetric(
-        horizontal: 14,
-        vertical: 14,
-      ),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(13),
         borderSide: const BorderSide(color: Color(0xFFE0EAE2)),
@@ -1091,10 +1065,7 @@ class _AssociationAttendanceScreenState
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(13),
-        borderSide: const BorderSide(
-          color: AppColors.primary,
-          width: 1.5,
-        ),
+        borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
       ),
     );
   }
@@ -1120,10 +1091,7 @@ class _AssociationAttendanceScreenState
             : Icon(icon, size: 19),
         label: Text(
           label,
-          style: const TextStyle(
-            fontWeight: FontWeight.bold,
-            fontSize: 13,
-          ),
+          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
         ),
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColors.primary,
@@ -1144,11 +1112,7 @@ class _AssociationAttendanceScreenState
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(
-            icon,
-            color: AppColors.secondaryText,
-            size: 19,
-          ),
+          Icon(icon, color: AppColors.secondaryText, size: 19),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
@@ -1184,9 +1148,7 @@ class _AssociationAttendanceScreenState
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.09),
         borderRadius: BorderRadius.circular(13),
-        border: Border.all(
-          color: color.withValues(alpha: 0.18),
-        ),
+        border: Border.all(color: color.withValues(alpha: 0.18)),
       ),
       child: Row(
         children: [
