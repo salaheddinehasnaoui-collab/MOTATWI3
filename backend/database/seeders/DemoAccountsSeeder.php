@@ -2,17 +2,20 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Seeder;
-use App\Models\User;
-use App\Models\Association;
 use App\Models\Activity;
 use App\Models\Application;
-use App\Models\Favorite;
-use App\Models\VolunteerProfile;
+use App\Models\Association;
 use App\Models\AssociationMember;
-use App\Models\City;
 use App\Models\Category;
+use App\Models\City;
+use App\Models\Conversation;
+use App\Models\ConversationParticipant;
+use App\Models\Favorite;
+use App\Models\Message;
 use App\Models\Skill;
+use App\Models\User;
+use App\Models\VolunteerProfile;
+use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
 class DemoAccountsSeeder extends Seeder
@@ -26,8 +29,9 @@ class DemoAccountsSeeder extends Seeder
             $categories = Category::all();
             $skills = Skill::all();
 
-            if (!$city) {
+            if (! $city) {
                 $this->command->warn('Aucune ville trouvée. Vérifiez CitySeeder.');
+
                 return;
             }
 
@@ -221,6 +225,80 @@ class DemoAccountsSeeder extends Seeder
                         'activity_id' => $activity->id,
                     ],
                     []
+                );
+            }
+
+            // ==========================================
+            // 6. CONVERSATION DE DÉMONSTRATION
+            // ==========================================
+
+            $conversation = Conversation::query()
+                ->whereHas('participants', function ($query) use ($volunteer) {
+                    $query->where('user_id', $volunteer->id);
+                })
+                ->whereHas('participants', function ($query) use ($associationUser) {
+                    $query->where('user_id', $associationUser->id);
+                })
+                ->withCount('participants')
+                ->get()
+                ->first(
+                    fn (Conversation $candidate): bool => $candidate->participants_count === 2
+                );
+
+            if (! $conversation) {
+                $conversation = Conversation::create();
+            }
+
+            ConversationParticipant::firstOrCreate(
+                [
+                    'conversation_id' => $conversation->id,
+                    'user_id' => $volunteer->id,
+                ],
+                ['joined_at' => now()]
+            );
+
+            ConversationParticipant::firstOrCreate(
+                [
+                    'conversation_id' => $conversation->id,
+                    'user_id' => $associationUser->id,
+                ],
+                ['joined_at' => now()]
+            );
+
+            $demoMessages = [
+                [
+                    'sender_id' => $volunteer->id,
+                    'contenu' => 'Bonjour Sara, j’ai vu votre activité de nettoyage des plages et je serais ravi d’y participer. Est-ce qu’il reste une place ?',
+                ],
+                [
+                    'sender_id' => $associationUser->id,
+                    'contenu' => 'Bonjour Youssef, merci pour votre intérêt ! Il reste des places. Nous serons heureux de vous accueillir samedi matin.',
+                ],
+                [
+                    'sender_id' => $volunteer->id,
+                    'contenu' => 'Parfait, je suis disponible. Faut-il apporter du matériel ou prévoir quelque chose en particulier ?',
+                ],
+                [
+                    'sender_id' => $associationUser->id,
+                    'contenu' => 'Nous fournirons les gants et les sacs. Pensez simplement à porter des chaussures confortables et à prendre une bouteille d’eau.',
+                ],
+                [
+                    'sender_id' => $volunteer->id,
+                    'contenu' => 'Merci pour les précisions. Je serai au point de rendez-vous à 8 h 45. À samedi !',
+                ],
+                [
+                    'sender_id' => $associationUser->id,
+                    'contenu' => 'Très bien, nous vous attendrons à l’entrée principale de la plage. À samedi et encore merci pour votre aide !',
+                ],
+            ];
+
+            foreach ($demoMessages as $demoMessage) {
+                Message::firstOrCreate(
+                    [
+                        'conversation_id' => $conversation->id,
+                        'sender_id' => $demoMessage['sender_id'],
+                        'contenu' => $demoMessage['contenu'],
+                    ]
                 );
             }
 

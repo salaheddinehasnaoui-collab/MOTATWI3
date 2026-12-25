@@ -35,6 +35,9 @@ List<dynamic> _extractList(dynamic response, String key) {
   final dataMap = _asMap(data);
   if (dataMap[key] is List) return dataMap[key];
 
+  final paginatedData = _asMap(dataMap[key]);
+  if (paginatedData['data'] is List) return paginatedData['data'];
+
   if (map[key] is List) return map[key];
 
   return [];
@@ -131,6 +134,20 @@ class _VolunteerMessagesScreenState extends State<VolunteerMessagesScreen> {
       }
 
       if (users.isNotEmpty) return _asMap(users.first);
+    }
+
+    final participants = map['participants'];
+    if (participants is List) {
+      for (final item in participants) {
+        final user = _asMap(_asMap(item)['user']);
+        if (user.isNotEmpty && user['role']?.toString() != 'volunteer') {
+          return user;
+        }
+      }
+
+      if (participants.isNotEmpty) {
+        return _asMap(_asMap(participants.first)['user']);
+      }
     }
 
     return _asMap(map['other_user'] ?? map['participant']);

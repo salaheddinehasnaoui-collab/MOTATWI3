@@ -245,7 +245,7 @@ class _VolunteerActivitiesScreenState
   Widget _buildSearchSection() {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(18, 20, 18, 16),
+      padding: const EdgeInsets.fromLTRB(18, 12, 18, 12),
       decoration: const BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.only(
@@ -263,12 +263,12 @@ class _VolunteerActivitiesScreenState
               'اكتشف فرصة تطوعية تلهمك',
             ),
             style: const TextStyle(
-              fontSize: 18,
+              fontSize: 16,
               fontWeight: FontWeight.bold,
               color: _textDark,
             ),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 3),
           Text(
             tr(
               'Chaque geste compte. Faites la différence.',
@@ -276,11 +276,11 @@ class _VolunteerActivitiesScreenState
               'كل مساهمة تصنع الفرق.',
             ),
             style: const TextStyle(
-              fontSize: 13,
+              fontSize: 12,
               color: _textGrey,
             ),
           ),
-          const SizedBox(height: 17),
+          const SizedBox(height: 10),
           Container(
             decoration: BoxDecoration(
               color: _background,
@@ -322,7 +322,7 @@ class _VolunteerActivitiesScreenState
                     : null,
                 border: InputBorder.none,
                 contentPadding: const EdgeInsets.symmetric(
-                  vertical: 16,
+                  vertical: 12,
                   horizontal: 12,
                 ),
               ),
@@ -339,15 +339,15 @@ class _VolunteerActivitiesScreenState
     }
 
     return SizedBox(
-      height: 65,
+      height: 54,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(
           horizontal: 18,
-          vertical: 12,
+          vertical: 7,
         ),
         itemCount: categories.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 9),
+        separatorBuilder: (_, __) => const SizedBox(width: 7),
         itemBuilder: (context, index) {
           final category = categories[index];
           final selected = selectedCategory == category;
@@ -364,6 +364,9 @@ class _VolunteerActivitiesScreenState
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(22),
             ),
+            visualDensity: const VisualDensity(horizontal: -1, vertical: -1),
+            materialTapTargetSize: MaterialTapTargetSize.padded,
+            labelPadding: const EdgeInsets.symmetric(horizontal: 9),
             labelStyle: TextStyle(
               color: selected ? Colors.white : _textDark,
               fontWeight: FontWeight.w600,
